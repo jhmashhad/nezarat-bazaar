@@ -158,7 +158,7 @@ function showUploads(){
  <div id="uploadFileInfo" class="muted" style="margin-top:12px">هنوز فایلی انتخاب نشده است.</div>
  <div class="actions" style="margin-top:14px"><button class="primary" id="stageUpload">بررسی و آماده‌سازی نسخه</button></div></section>
  <section class="card"><h3>۲. پیش‌نمایش تغییرات پیش از تأیید</h3><div id="uploadPreview" class="empty">پس از انتخاب فایل و آماده‌سازی، خلاصه نسخه جدید و نسخه جاری نمایش داده می‌شود.</div><div class="actions" style="margin-top:12px"><button class="primary" id="confirmUpload" disabled>تأیید و ثبت نسخه جدید</button></div></section>
- <section class="card"><h3>۳. نسخه جاری و بایگانی</h3><p class="muted">آخرین نسخه تأییدشده به‌عنوان نسخه جاری شناخته می‌شود. نسخه قبلی حذف نمی‌شود و در بایگانی باقی می‌ماند.</p><div id="uploadArchive"></div></section>`;
+ <section class="card"><h3>۳. نسخه جاری و بایگانی</h3><p class="muted">آخرین نسخه تأییدشده به‌عنوان نسخه جاری شناخته می‌شود. نسخه قبلی حذف نمی‌شود و در بایگانی باقی می‌ماند.</p><div class="actions"><input id="uploadArchiveSearch" placeholder="جست‌وجو در نام مجموعه، فایل یا مرکز" oninput="renderUploadArchive()"><select id="uploadArchiveCenter" onchange="renderUploadArchive()"><option value="">همه مراکز</option>${officialCenters.concat(getCenters()).map(c=>`<option value="${c.id||c.code||c.name}">${c.name}</option>`).join('')}</select></div><div id="uploadArchive"></div></section>`;
  pendingUploadFiles=[];
  const inp=document.getElementById('uploadFiles');
  inp.addEventListener('change',()=>{pendingUploadFiles=[...inp.files];document.getElementById('uploadFileInfo').innerHTML=pendingUploadFiles.length?pendingUploadFiles.map(f=>`<div>📎 ${f.name} — ${(f.size/1024).toFixed(1)} KB</div>`).join(''):'هنوز فایلی انتخاب نشده است.';});
@@ -189,8 +189,12 @@ function confirmUpload(){
 }
 function renderUploadArchive(){
  const host=document.getElementById('uploadArchive');if(!host)return;
- const all=getUploadVersions(),rows=Object.entries(all).flatMap(([key,vs])=>vs.map(v=>({key,...v}))).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
- host.innerHTML=rows.length?rows.map(v=>`<section class="card"><div class="actions"><strong>${v.dataset} — دوره ${v.period}</strong><span class="tag">${v.current?'نسخه جاری':'بایگانی'}</span></div><p class="muted">${uploadModules.find(m=>m[0]===v.module)?.[1]||v.module} · ثبت: ${new Date(v.createdAt).toLocaleString('fa-IR')}</p><p>${v.files.map(f=>f.name+' ('+(f.size/1024).toFixed(1)+' KB)').join('، ')}</p><p class="muted">منبع: ${v.source||'ثبت نشده'}</p>${!v.current?`<button class="primary" onclick="restoreUploadVersion('${v.key.replace(/'/g,"\\'")}','${v.id}')">فعال‌سازی دوباره این نسخه</button>`:''}</section>`).join(''):'<div class="empty">هنوز نسخه‌ای ثبت نشده است.</div>';
+ const q=(document.getElementById('uploadArchiveSearch')?.value||'').trim().toLowerCase();
+ const centerFilter=document.getElementById('uploadArchiveCenter')?.value||'';
+ const centers=officialCenters.concat(getCenters());
+ const all=getUploadVersions(),rows=Object.entries(all).flatMap(([key,vs])=>vs.map(v=>({key,...v}))).sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||''));
+ const filtered=rows.filter(v=>{const center=centers.find(x=>(x.id||x.code||x.name)===v.centerId);const hay=[v.dataset,v.period,v.source,v.module,center?.name,...(v.files||[]).map(f=>f.name)].join(' ').toLowerCase();return (!centerFilter||v.centerId===centerFilter)&&(!q||hay.includes(q));});
+ host.innerHTML=filtered.length?filtered.map(v=>{const center=centers.find(x=>(x.id||x.code||x.name)===v.centerId);return `<section class="card"><div class="actions"><strong>${v.dataset} — دوره ${v.period}</strong><span class="tag">${v.current?'نسخه جاری':'بایگانی'}</span></div><p class="muted">${uploadModules.find(m=>m[0]===v.module)?.[1]||v.module} · مرکز: ${center?.name||'عمومی / چند مرکز'} · ثبت: ${new Date(v.createdAt).toLocaleString('fa-IR')}</p><p>${(v.files||[]).map(f=>f.name+' ('+(f.size/1024).toFixed(1)+' KB)').join('، ')}</p><p class="muted">منبع: ${v.source||'ثبت نشده'}</p>${center?`<button class="primary" onclick="show('centers');setTimeout(()=>openCenter('${encodeURIComponent(String(v.centerId))}'),250)">مشاهده پرونده مرکز</button>`:''}${!v.current?`<button class="primary" onclick="restoreUploadVersion('${v.key.replace(/'/g,"\\'")}','${v.id}')">فعال‌سازی دوباره این نسخه</button>`:''}</section>`}).join(''):'<div class="empty">نسخه‌ای با این مشخصات پیدا نشد.</div>';
 }
 function restoreUploadVersion(key,id){
  const all=getUploadVersions(),vs=all[key]||[];vs.forEach(v=>v.current=v.id===id);all[key]=vs;putUploadVersions(all);renderUploadArchive();
