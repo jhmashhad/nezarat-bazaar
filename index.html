@@ -45,6 +45,7 @@ function show(k){
  const p=pages[k]||pages.home;
  document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('active',b.dataset.page===k));
  if(k==='centers'){showCenters();return;}
+ if(k==='contracts'){showContracts();return;}
  const cards=p[2].map(x=>`<section class="card"><strong>${x}</strong><p class="muted">پس از اتصال داده‌ها در دسترس خواهد بود.</p></section>`).join('');
  document.getElementById('content').innerHTML=`<h2>${p[0]}</h2><p class="muted">${p[1]}</p><div class="grid">${cards}</div><section class="card"><div class="empty">اطلاعاتی برای نمایش وجود ندارد؛ این نسخه صرفاً نمونه رابط کاربری است.</div></section>`;
 }
@@ -66,11 +67,26 @@ function filterCenters(){
  const list=document.getElementById('centerList');if(!list)return;
  list.innerHTML=a.length?a.map(x=>`<section class="card"><strong>${x.name}</strong><p class="muted">${x.type} · ${x.status||'وضعیت نامشخص'}</p><p class="muted">${x.address||'نشانی ثبت نشده'}</p><p class="muted">بهره‌بردار: ${x.operator||'در فایل مبنا مشخص نشده'}</p><button class="primary" onclick="openCenter('${encodeURIComponent(x.id||x.code||x.name)}')">مشاهده شناسنامه</button></section>`).join(''):'<div class="empty">موردی با این مشخصات پیدا نشد.</div>';
 }
+function getContracts(){try{return JSON.parse(localStorage.getItem('demo_contracts')||'[]')}catch(e){return []}}
+function saveContracts(a){localStorage.setItem('demo_contracts',JSON.stringify(a))}
+function showContracts(){
+ const all=getContracts();
+ const centers=officialCenters.concat(getCenters());
+ document.getElementById('content').innerHTML=`<h2>قراردادها و بهره‌برداران</h2><p class="muted">ثبت و نگهداری سوابق قرارداد، تمدید و تغییر بهره‌بردار. اطلاعات این بخش فعلاً در همین مرورگر ذخیره می‌شود و هنوز پایگاه داده مرکزی ندارد.</p><section class="card"><div class="actions"><input id="contractSearch" placeholder="جست‌وجو در شماره قرارداد، مرکز یا بهره‌بردار" oninput="renderContracts()"><button class="primary" onclick="document.getElementById('contractForm').hidden=false">+ ثبت قرارداد</button></div><p class="muted">تعداد قراردادهای ثبت‌شده: <b id="contractCount">۰</b></p></section><section class="card" id="contractForm" hidden><h3>ثبت قرارداد یا الحاقیه</h3><form id="newContractForm" class="grid"><label>شماره قرارداد<input name="number" required></label><label>مرکز<select name="centerId" required><option value="">انتخاب مرکز</option>${centers.map(c=>`<option value="${c.id||c.code||c.name}">${c.name} — ${c.type}</option>`).join('')}</select></label><label>نام بهره‌بردار<input name="operator" required></label><label>تاریخ شروع (شمسی)<input name="start" placeholder="۱۴۰۵/۰۱/۰۱" required></label><label>تاریخ پایان (شمسی)<input name="end" placeholder="۱۴۰۷/۰۱/۰۱" required></label><label>نوع سند<select name="kind"><option>قرارداد اصلی</option><option>تمدید</option><option>الحاقیه</option><option>اصلاحیه</option></select></label><label>وضعیت<select name="status"><option>در حال اجرا</option><option>منقضی</option><option>فسخ‌شده</option><option>خاتمه‌یافته</option><option>در انتظار شروع</option></select></label><label>توضیحات<input name="notes"></label><div class="actions"><button class="primary" type="submit">ذخیره قرارداد</button><button type="button" onclick="document.getElementById('contractForm').hidden=true">انصراف</button></div></form><p class="muted">تاریخ‌ها را با قالب شمسی وارد کن. بارگذاری و نگهداری فایل اسکن‌شده قرارداد در مرحله اتصال ذخیره‌سازی مرکزی تکمیل می‌شود.</p></section><div id="contractList" class="grid"></div>`;
+ document.getElementById('newContractForm').addEventListener('submit',e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));d.id='contract-'+Date.now();d.createdAt=new Date().toISOString();const a=getContracts();a.push(d);saveContracts(a);e.target.reset();document.getElementById('contractForm').hidden=true;renderContracts()});renderContracts();
+}
+function renderContracts(){
+ const q=(document.getElementById('contractSearch')?.value||'').trim().toLowerCase();const a=getContracts().filter(c=>[c.number,c.operator,c.centerName,c.notes,c.kind].join(' ').toLowerCase().includes(q));
+ const centers=officialCenters.concat(getCenters());const list=document.getElementById('contractList');if(!list)return;
+ document.getElementById('contractCount').textContent=getContracts().length.toLocaleString('fa-IR');
+ list.innerHTML=a.length?a.map(c=>{const center=centers.find(x=>(x.id||x.code||x.name)===c.centerId);return `<section class="card"><strong>قرارداد ${c.number}</strong><p>${center?.name||'مرکز انتخاب‌شده'}</p><p class="muted">بهره‌بردار: ${c.operator}</p><p class="muted">مدت: ${c.start} تا ${c.end}</p><p class="muted">${c.kind} · ${c.status}</p><p>${c.notes||''}</p></section>`}).join(''):'<div class="empty">هنوز قراردادی در این مرورگر ثبت نشده است. برای شروع، گزینه «ثبت قرارداد» را انتخاب کن.</div>';
+}
 function openCenter(key){
  const all=officialCenters.concat(getCenters());
  const x=all.find(z=>(z.id||z.code||z.name)===decodeURIComponent(key));if(!x)return;
+ const related=getContracts().filter(c=>c.centerId===(x.id||x.code||x.name));
  const d=document.getElementById('centerDetail');d.hidden=false;
- d.innerHTML=`<h3>شناسنامه مرکز: ${x.name}</h3><div class="grid"><p><b>کد شناسایی ثابت:</b> ${x.code||'در فایل مبنا درج نشده'}</p><p><b>نوع مرکز:</b> ${x.type||'—'}</p><p><b>وضعیت:</b> ${x.status||'نامشخص'}</p><p><b>منطقه:</b> ${x.district||'در فایل مبنا درج نشده'}</p><p><b>نشانی:</b> ${x.address||'—'}</p><p><b>بهره‌بردار درج‌شده:</b> ${x.operator||'در فایل مبنا درج نشده'}</p><p><b>فعالیت:</b> ${x.activity||'—'}</p></div><p><b>توضیحات:</b> ${x.notes||'—'}</p><p class="muted"><b>منبع:</b> ${x.source||'ثبت دستی آزمایشی'}</p><hr><p class="muted">تب‌های قراردادها، تاریخچه، گزارش‌های نظارتی، آمار، اسناد و اموال در مرحله بعد به همین پرونده متصل می‌شوند.</p>`;
+ d.innerHTML=`<h3>شناسنامه مرکز: ${x.name}</h3><div class="grid"><p><b>کد شناسایی ثابت:</b> ${x.code||'در فایل مبنا درج نشده'}</p><p><b>نوع مرکز:</b> ${x.type||'—'}</p><p><b>وضعیت:</b> ${x.status||'نامشخص'}</p><p><b>منطقه:</b> ${x.district||'در فایل مبنا درج نشده'}</p><p><b>نشانی:</b> ${x.address||'—'}</p><p><b>بهره‌بردار درج‌شده:</b> ${x.operator||'در فایل مبنا درج نشده'}</p><p><b>فعالیت:</b> ${x.activity||'—'}</p></div><p><b>توضیحات:</b> ${x.notes||'—'}</p><p class="muted"><b>منبع:</b> ${x.source||'ثبت دستی آزمایشی'}</p><hr><h3>قراردادهای مرتبط با این مرکز</h3>${related.length?related.map(c=>`<p>شماره ${c.number} — ${c.operator} — ${c.start} تا ${c.end} — ${c.status}</p>`).join(''):'<p class="muted">هنوز قراردادی برای این مرکز ثبت نشده است.</p>'}<button class="primary" onclick="show('contracts')">رفتن به بخش قراردادها</button><hr><p class="muted">سوابق تغییر بهره‌بردار، گزارش‌های نظارتی، آمار، اسناد و اموال در گام‌های بعدی به همین پرونده متصل می‌شوند.</p>`;
  d.scrollIntoView({behavior:'smooth'});
 }
 document.querySelectorAll('.nav').forEach(b=>b.addEventListener('click',()=>show(b.dataset.page)));show('home');
