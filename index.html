@@ -49,7 +49,9 @@ function show(k){
  if(k==='centers'){showCenters();return;}
  if(k==='contracts'){showContracts();return;}
  const cards=p[2].map(x=>`<section class="card"><strong>${x}</strong><p class="muted">پس از اتصال داده‌ها در دسترس خواهد بود.</p></section>`).join('');
- document.getElementById('content').innerHTML=`<h2>${p[0]}</h2><p class="muted">${p[1]}</p><div class="grid">${cards}</div><section class="card"><div class="empty">اطلاعاتی برای نمایش وجود ندارد؛ این نسخه صرفاً نمونه رابط کاربری است.</div></section>`;
+ const uploadLabel=({evaluations:"بارگذاری فرم‌ها و اطلاعات ارزیابی",statistics:"بارگذاری فایل‌های آمار و فروش",attendance:"بارگذاری فایل حضور و غیاب",reports:"بارگذاری گزارش‌های نظارتی",events:"بارگذاری مستندات جشنواره و مناسبت",archive:"بارگذاری اسناد آموزشی و تاریخی",assets:"بارگذاری فهرست اموال",requests:"بارگذاری فایل درخواست‌های واگذاری"})[k];
+ const uploadAction=uploadLabel?`<div class="actions"><button class="primary" onclick="openUploadFor('${k}','${p[0]}')">${uploadLabel}</button></div>`:"";
+ document.getElementById('content').innerHTML=`<h2>${p[0]}</h2>${uploadAction}<p class="muted">${p[1]}</p><div class="grid">${cards}</div><section class="card"><div class="empty">اطلاعاتی برای نمایش وجود ندارد؛ این نسخه صرفاً نمونه رابط کاربری است.</div></section>`;
 }
 let officialCenters=[];
 let officialCentersLoaded=false;
