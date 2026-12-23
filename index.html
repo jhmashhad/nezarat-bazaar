@@ -120,9 +120,9 @@ function showCenterHistory(key){
 function openCenter(key){
  const all=officialCenters.concat(getCenters());
  const x=all.find(z=>(z.id||z.code||z.name)===decodeURIComponent(key));if(!x)return;
- const related=getContracts().filter(c=>c.centerId===(x.id||x.code||x.name));
+ const centerId=x.id||x.code||x.name;const related=getContracts().filter(c=>c.centerId===centerId);const uploaded=Object.values(getUploadVersions()).flat().filter(v=>v.centerId===centerId).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
  const d=document.getElementById('centerDetail');d.hidden=false;
- d.innerHTML=`<h3>شناسنامه مرکز: ${x.name}</h3><div class="grid"><p><b>کد شناسایی ثابت:</b> ${x.code||'در فایل مبنا درج نشده'}</p><p><b>نوع مرکز:</b> ${x.type||'—'}</p><p><b>وضعیت:</b> ${x.status||'نامشخص'}</p><p><b>منطقه:</b> ${x.district||'در فایل مبنا درج نشده'}</p><p><b>نشانی:</b> ${x.address||'—'}</p><p><b>بهره‌بردار درج‌شده:</b> ${x.operator||'در فایل مبنا درج نشده'}</p><p><b>فعالیت:</b> ${x.activity||'—'}</p></div><p><b>توضیحات:</b> ${x.notes||'—'}</p><p class="muted"><b>منبع:</b> ${x.source||'ثبت دستی آزمایشی'}</p><hr><h3>قراردادهای مرتبط با این مرکز</h3>${related.length?related.map(c=>`<p>شماره ${c.number} — ${c.operator} — ${c.start} تا ${c.end} — ${c.status}</p>`).join(''):'<p class="muted">هنوز قراردادی برای این مرکز ثبت نشده است.</p>'}<button class="primary" onclick="show('contracts')">رفتن به بخش قراردادها</button><hr><div id="centerHistory"></div><hr><p class="muted">گزارش‌های نظارتی، آمار، اسناد و اموال در گام‌های بعدی به همین پرونده متصل می‌شوند.</p>`;
+ d.innerHTML=`<h3>شناسنامه مرکز: ${x.name}</h3><div class="grid"><p><b>کد شناسایی ثابت:</b> ${x.code||'در فایل مبنا درج نشده'}</p><p><b>نوع مرکز:</b> ${x.type||'—'}</p><p><b>وضعیت:</b> ${x.status||'نامشخص'}</p><p><b>منطقه:</b> ${x.district||'در فایل مبنا درج نشده'}</p><p><b>نشانی:</b> ${x.address||'—'}</p><p><b>بهره‌بردار درج‌شده:</b> ${x.operator||'در فایل مبنا درج نشده'}</p><p><b>فعالیت:</b> ${x.activity||'—'}</p></div><p><b>توضیحات:</b> ${x.notes||'—'}</p><p class="muted"><b>منبع:</b> ${x.source||'ثبت دستی آزمایشی'}</p><hr><h3>قراردادهای مرتبط با این مرکز</h3>${related.length?related.map(c=>`<p>شماره ${c.number} — ${c.operator} — ${c.start} تا ${c.end} — ${c.status}</p>`).join(''):'<p class="muted">هنوز قراردادی برای این مرکز ثبت نشده است.</p>'}<button class="primary" onclick="show('contracts')">رفتن به بخش قراردادها</button><hr><h3>فایل‌ها و نسخه‌های مرتبط با این مرکز</h3>${uploaded.length?uploaded.map(v=>`<p>${v.dataset} — دوره ${v.period} — ${v.current?'نسخه جاری':'بایگانی'} — ${v.files.map(f=>f.name).join('، ')}</p>`).join(''):'<p class="muted">هنوز فایلی به این مرکز پیوند نخورده است.</p>'}<hr><div id="centerHistory"></div><hr><p class="muted">فهرست بالا سوابق فایل و نسخه‌ها را نشان می‌دهد؛ محتوای فایل‌ها هنوز استخراج نشده است.</p>`;
  showCenterHistory(key);d.scrollIntoView({behavior:'smooth'});
 }
 
@@ -145,7 +145,7 @@ function showUploads(){
  <section class="card"><h3>۱. انتخاب فایل و محل استفاده</h3><div class="grid">
  <label>بخش مقصد<select id="uploadModule">${uploadModules.map(x=>`<option value="${x[0]}">${x[1]}</option>`).join('')}</select></label>
  <label>عنوان مجموعه اطلاعات<input id="uploadDataset" placeholder="مثلاً قراردادهای مراکز"></label>
- <label>سال / دوره اطلاعات<input id="uploadPeriod" placeholder="مثلاً ۱۴۰۵"></label>
+ <label>سال / دوره اطلاعات<input id="uploadPeriod" placeholder="مثلاً ۱۴۰۵"></label><label>مرکز مرتبط (اختیاری)<select id="uploadCenter"><option value="">عمومی / چند مرکز</option>${officialCenters.concat(getCenters()).map(c=>`<option value="${c.id||c.code||c.name}">${c.name}</option>`).join('')}</select></label>
  <label>توضیحات یا منبع فایل<input id="uploadSource" placeholder="مثلاً فایل ارسالی اداره بازرگانی"></label>
  </div><p class="muted">فرمت‌های قابل انتخاب: Excel، Word، PowerPoint، PDF، تصویر، ویدئو، CSV، ZIP و سایر فایل‌ها.</p>
  <input id="uploadFiles" type="file" multiple accept=".xlsx,.xls,.csv,.doc,.docx,.ppt,.pptx,.pdf,.jpg,.jpeg,.png,.webp,.mp4,.mov,.zip,.txt">
@@ -160,7 +160,7 @@ function showUploads(){
  document.getElementById('confirmUpload').onclick=confirmUpload;
  renderUploadArchive();
 }
-function uploadKey(){return [document.getElementById('uploadModule').value,document.getElementById('uploadDataset').value.trim(),document.getElementById('uploadPeriod').value.trim()].join('::')}
+function uploadKey(){return [document.getElementById('uploadModule').value,document.getElementById('uploadDataset').value.trim(),document.getElementById('uploadPeriod').value.trim(),document.getElementById('uploadCenter').value].join('::')}
 function stageUpload(){
  const dataset=document.getElementById('uploadDataset').value.trim(),period=document.getElementById('uploadPeriod').value.trim();
  if(!dataset||!period||!pendingUploadFiles.length){document.getElementById('uploadPreview').textContent='لطفاً عنوان مجموعه، سال/دوره و حداقل یک فایل را انتخاب کنید.';return;}
@@ -172,10 +172,10 @@ function stageUpload(){
 }
 function confirmUpload(){
  if(!pendingUploadFiles.length)return;
- const module=document.getElementById('uploadModule').value,dataset=document.getElementById('uploadDataset').value.trim(),period=document.getElementById('uploadPeriod').value.trim(),key=uploadKey();
+ const module=document.getElementById('uploadModule').value,dataset=document.getElementById('uploadDataset').value.trim(),period=document.getElementById('uploadPeriod').value.trim(),centerId=document.getElementById('uploadCenter').value,key=uploadKey();
  const all=getUploadVersions(),versions=all[key]||[];
  versions.forEach(v=>v.current=false);
- const version={id:'v'+Date.now(),module,dataset,period,source:document.getElementById('uploadSource').value.trim(),createdAt:new Date().toISOString(),files:pendingUploadFiles.map(f=>({name:f.name,size:f.size,type:f.type||'نامشخص'})),current:true};
+ const version={id:'v'+Date.now(),module,dataset,period,centerId,source:document.getElementById('uploadSource').value.trim(),createdAt:new Date().toISOString(),files:pendingUploadFiles.map(f=>({name:f.name,size:f.size,type:f.type||'نامشخص'})),current:true};
  versions.push(version);all[key]=versions;putUploadVersions(all);
  pendingUploadFiles=[];document.getElementById('uploadFiles').value='';document.getElementById('uploadFileInfo').textContent='نسخه جدید ثبت شد؛ فایل‌ها در این نمونه فقط به‌صورت مشخصات ثبت شده‌اند.';
  document.getElementById('confirmUpload').disabled=true;document.getElementById('uploadPreview').className='empty';document.getElementById('uploadPreview').textContent='نسخه جدید ثبت شد و نسخه قبلی در بایگانی حفظ شد.';
