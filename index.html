@@ -12,6 +12,7 @@
 <button class="nav active" data-page="home">نمای کلی</button>
 <button class="nav" data-page="centers">مراکز و پرونده‌ها</button>
 <button class="nav" data-page="contracts">قراردادها و بهره‌برداران</button>
+<button class="nav" data-page="uploads">مرکز بارگذاری و نسخه‌ها</button>
 <button class="nav" data-page="evaluations">ارزیابی‌ها</button>
 <button class="nav" data-page="reports">گزارش‌های نظارتی</button>
 <button class="nav" data-page="violations">نواقص و تخلفات</button>
@@ -42,6 +43,7 @@ users:['کاربران و دسترسی‌ها','مدیریت حساب‌ها و 
 settings:['تنظیمات و پشتیبان‌گیری','تنظیمات عمومی، تاریخ شمسی و نسخه‌های پشتیبان.',['تنظیمات سامانه','پشتیبان‌گیری','سوابق تغییرات']]
 };
 function show(k){
+ if(k==='uploads'){showUploads();return;}
  const p=pages[k]||pages.home;
  document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('active',b.dataset.page===k));
  if(k==='centers'){showCenters();return;}
@@ -123,4 +125,62 @@ function openCenter(key){
 }
 
 document.querySelectorAll('.nav').forEach(b=>b.addEventListener('click',()=>show(b.dataset.page)));show('home');
+
+const uploadModules=[['contracts','قراردادها و بهره‌برداران'],['centers','مراکز و پرونده‌ها'],['evaluations','ارزیابی‌ها'],['statistics','تحلیل آمار و فروش'],['attendance','حضور و غیاب و کارکرد'],['assets','اموال'],['events','جشنواره‌ها و مناسبت‌ها'],['archive','آرشیو آموزشی و تاریخی'],['reports','گزارش‌های نظارتی'],['general','اسناد و مکاتبات']];
+let pendingUploadFiles=[];
+function getUploadVersions(){try{return JSON.parse(localStorage.getItem('demo_upload_versions')||'{}')}catch(e){return {}}}
+function putUploadVersions(v){localStorage.setItem('demo_upload_versions',JSON.stringify(v))}
+function showUploads(){
+ const root=document.getElementById('content');
+ root.innerHTML=`<h2>مرکز بارگذاری و به‌روزرسانی اطلاعات</h2>
+ <p class="muted">بارگذاری فایل‌های جدید، ثبت نسخه جاری و نگهداری سوابق نسخه‌های قبلی. در این نمونه، اطلاعات فایل و سوابق نسخه‌بندی در همین مرورگر ثبت می‌شود؛ محتوای فایل‌ها هنوز به داده‌های سامانه متصل یا استخراج نمی‌شود.</p>
+ <section class="card"><h3>۱. انتخاب فایل و محل استفاده</h3><div class="grid">
+ <label>بخش مقصد<select id="uploadModule">${uploadModules.map(x=>`<option value="${x[0]}">${x[1]}</option>`).join('')}</select></label>
+ <label>عنوان مجموعه اطلاعات<input id="uploadDataset" placeholder="مثلاً قراردادهای مراکز"></label>
+ <label>سال / دوره اطلاعات<input id="uploadPeriod" placeholder="مثلاً ۱۴۰۵"></label>
+ <label>توضیحات یا منبع فایل<input id="uploadSource" placeholder="مثلاً فایل ارسالی اداره بازرگانی"></label>
+ </div><p class="muted">فرمت‌های قابل انتخاب: Excel، Word، PowerPoint، PDF، تصویر، ویدئو، CSV، ZIP و سایر فایل‌ها.</p>
+ <input id="uploadFiles" type="file" multiple accept=".xlsx,.xls,.csv,.doc,.docx,.ppt,.pptx,.pdf,.jpg,.jpeg,.png,.webp,.mp4,.mov,.zip,.txt">
+ <div id="uploadFileInfo" class="muted" style="margin-top:12px">هنوز فایلی انتخاب نشده است.</div>
+ <div class="actions" style="margin-top:14px"><button class="primary" id="stageUpload">بررسی و آماده‌سازی نسخه</button></div></section>
+ <section class="card"><h3>۲. پیش‌نمایش تغییرات پیش از تأیید</h3><div id="uploadPreview" class="empty">پس از انتخاب فایل و آماده‌سازی، خلاصه نسخه جدید و نسخه جاری نمایش داده می‌شود.</div><div class="actions" style="margin-top:12px"><button class="primary" id="confirmUpload" disabled>تأیید و ثبت نسخه جدید</button></div></section>
+ <section class="card"><h3>۳. نسخه جاری و بایگانی</h3><p class="muted">آخرین نسخه تأییدشده به‌عنوان نسخه جاری شناخته می‌شود. نسخه قبلی حذف نمی‌شود و در بایگانی باقی می‌ماند.</p><div id="uploadArchive"></div></section>`;
+ pendingUploadFiles=[];
+ const inp=document.getElementById('uploadFiles');
+ inp.addEventListener('change',()=>{pendingUploadFiles=[...inp.files];document.getElementById('uploadFileInfo').innerHTML=pendingUploadFiles.length?pendingUploadFiles.map(f=>`<div>📎 ${f.name} — ${(f.size/1024).toFixed(1)} KB</div>`).join(''):'هنوز فایلی انتخاب نشده است.';});
+ document.getElementById('stageUpload').onclick=stageUpload;
+ document.getElementById('confirmUpload').onclick=confirmUpload;
+ renderUploadArchive();
+}
+function uploadKey(){return [document.getElementById('uploadModule').value,document.getElementById('uploadDataset').value.trim(),document.getElementById('uploadPeriod').value.trim()].join('::')}
+function stageUpload(){
+ const dataset=document.getElementById('uploadDataset').value.trim(),period=document.getElementById('uploadPeriod').value.trim();
+ if(!dataset||!period||!pendingUploadFiles.length){document.getElementById('uploadPreview').textContent='لطفاً عنوان مجموعه، سال/دوره و حداقل یک فایل را انتخاب کنید.';return;}
+ const key=uploadKey(),versions=getUploadVersions()[key]||[],current=versions.find(v=>v.current);
+ const preview=document.getElementById('uploadPreview');
+ preview.className='card';
+ preview.innerHTML=`<p><b>مجموعه:</b> ${dataset} | <b>دوره:</b> ${period}</p><p><b>فایل‌های جدید:</b> ${pendingUploadFiles.length}</p><p><b>نسخه جاری قبلی:</b> ${current?current.period+' — '+current.files.map(f=>f.name).join('، '):'نسخه قبلی ثبت نشده'}</p><p><b>پس از تأیید:</b> نسخه جدید جاری می‌شود و نسخه قبلی با سوابقش به بایگانی منتقل خواهد شد.</p><p class="muted">توجه: این نمونه فقط فراداده فایل‌ها را ثبت می‌کند؛ برای استخراج محتوای فایل و به‌روزرسانی واقعی اطلاعات، اتصال پردازشگر فایل و پایگاه داده مرکزی لازم است.</p>`;
+ document.getElementById('confirmUpload').disabled=false;
+}
+function confirmUpload(){
+ if(!pendingUploadFiles.length)return;
+ const module=document.getElementById('uploadModule').value,dataset=document.getElementById('uploadDataset').value.trim(),period=document.getElementById('uploadPeriod').value.trim(),key=uploadKey();
+ const all=getUploadVersions(),versions=all[key]||[];
+ versions.forEach(v=>v.current=false);
+ const version={id:'v'+Date.now(),module,dataset,period,source:document.getElementById('uploadSource').value.trim(),createdAt:new Date().toISOString(),files:pendingUploadFiles.map(f=>({name:f.name,size:f.size,type:f.type||'نامشخص'})),current:true};
+ versions.push(version);all[key]=versions;putUploadVersions(all);
+ pendingUploadFiles=[];document.getElementById('uploadFiles').value='';document.getElementById('uploadFileInfo').textContent='نسخه جدید ثبت شد؛ فایل‌ها در این نمونه فقط به‌صورت مشخصات ثبت شده‌اند.';
+ document.getElementById('confirmUpload').disabled=true;document.getElementById('uploadPreview').className='empty';document.getElementById('uploadPreview').textContent='نسخه جدید ثبت شد و نسخه قبلی در بایگانی حفظ شد.';
+ renderUploadArchive();
+}
+function renderUploadArchive(){
+ const host=document.getElementById('uploadArchive');if(!host)return;
+ const all=getUploadVersions(),rows=Object.entries(all).flatMap(([key,vs])=>vs.map(v=>({key,...v}))).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+ host.innerHTML=rows.length?rows.map(v=>`<section class="card"><div class="actions"><strong>${v.dataset} — دوره ${v.period}</strong><span class="tag">${v.current?'نسخه جاری':'بایگانی'}</span></div><p class="muted">${uploadModules.find(m=>m[0]===v.module)?.[1]||v.module} · ثبت: ${new Date(v.createdAt).toLocaleString('fa-IR')}</p><p>${v.files.map(f=>f.name+' ('+(f.size/1024).toFixed(1)+' KB)').join('، ')}</p><p class="muted">منبع: ${v.source||'ثبت نشده'}</p>${!v.current?`<button class="primary" onclick="restoreUploadVersion('${v.key.replace(/'/g,"\\'")}','${v.id}')">فعال‌سازی دوباره این نسخه</button>`:''}</section>`).join(''):'<div class="empty">هنوز نسخه‌ای ثبت نشده است.</div>';
+}
+function restoreUploadVersion(key,id){
+ const all=getUploadVersions(),vs=all[key]||[];vs.forEach(v=>v.current=v.id===id);all[key]=vs;putUploadVersions(all);renderUploadArchive();
+}
+
+document.querySelectorAll(".nav").forEach(b=>b.addEventListener("click",()=>show(b.dataset.page)));show("home");
 </script></body></html>
