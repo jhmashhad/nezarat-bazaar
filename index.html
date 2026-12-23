@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#12304a"><title>سامانه نظارت بازار</title>
+<style>
+:root{--navy:#12304a;--teal:#138b88;--bg:#f3f6f8;--line:#e1e8ed;--muted:#718096}*{box-sizing:border-box}body{margin:0;font-family:Tahoma,Arial,sans-serif;background:var(--bg);color:#203040}.top{background:var(--navy);color:white;padding:16px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px}.brand{font-weight:bold;font-size:18px}.sub{font-size:12px;opacity:.8;margin-top:6px}.layout{display:flex;min-height:calc(100vh - 70px)}aside{width:245px;background:#fff;border-left:1px solid var(--line);padding:14px}main{flex:1;padding:22px;min-width:0}.nav{display:block;width:100%;text-align:right;padding:12px;border:0;border-radius:9px;background:white;color:#314454;margin:4px 0;font:inherit;cursor:pointer}.nav:hover,.nav.active{background:#e8f5f4;color:#087c79}.card{background:white;border:1px solid var(--line);border-radius:13px;padding:18px;margin:12px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.muted{color:var(--muted);font-size:13px}.empty{padding:24px;text-align:center;color:var(--muted);border:1px dashed #cbd5df;border-radius:10px;margin-top:14px}.tag{display:inline-block;background:#fff3d8;color:#8a6415;padding:5px 9px;border-radius:20px;font-size:11px}.actions{display:flex;gap:8px;flex-wrap:wrap}button.primary{background:var(--teal);color:white;border:0;border-radius:8px;padding:10px 15px;font:inherit}input,select{padding:10px;border:1px solid var(--line);border-radius:8px;font:inherit;max-width:100%}.mobile{display:none}@media(max-width:700px){.layout{display:block}aside{width:auto;border-left:0;border-bottom:1px solid var(--line);display:flex;overflow:auto;gap:4px;padding:8px}.nav{white-space:nowrap;width:auto;padding:9px 12px}main{padding:14px}.top{align-items:flex-start}.brand{font-size:15px}}
+</style></head>
+<body>
+<header class="top"><div><div class="brand">سامانه هوشمند مدیریت و نظارت بر بازارها و فروشگاه‌ها</div><div class="sub">نمونه اولیه رابط کاربری ـ داده واقعی هنوز متصل نیست</div></div><span class="tag">نسخه نمایشی</span></header>
+<div class="layout"><aside id="menu">
+<button class="nav active" data-page="home">نمای کلی</button>
+<button class="nav" data-page="centers">مراکز و پرونده‌ها</button>
+<button class="nav" data-page="contracts">قراردادها و بهره‌برداران</button>
+<button class="nav" data-page="evaluations">ارزیابی‌ها</button>
+<button class="nav" data-page="reports">گزارش‌های نظارتی</button>
+<button class="nav" data-page="violations">نواقص و تخلفات</button>
+<button class="nav" data-page="statistics">تحلیل آمار و فروش</button>
+<button class="nav" data-page="attendance">حضور و غیاب و کارکرد</button>
+<button class="nav" data-page="events">جشنواره‌ها و مناسبت‌ها</button>
+<button class="nav" data-page="archive">آرشیو آموزشی و تاریخی</button>
+<button class="nav" data-page="requests">درخواست‌های واگذاری</button>
+<button class="nav" data-page="assets">اموال</button>
+<button class="nav" data-page="users">کاربران و دسترسی‌ها</button>
+<button class="nav" data-page="settings">تنظیمات و پشتیبان‌گیری</button>
+</aside><main><div id="content"></div></main></div>
+<script>
+const pages={
+home:['نمای کلی سامانه','خلاصه وضعیت پس از اتصال اطلاعات در این قسمت نمایش داده می‌شود.',['قراردادهای در حال اجرا','ارزیابی‌های دوره‌ای','گزارش‌های ثبت‌شده','مراکز تحت نظارت']],
+centers:['مراکز و پرونده‌ها','جست‌وجو و مشاهده شناسنامه مراکز و سوابق آن‌ها.',['فهرست مراکز','پرونده اختصاصی مرکز','تاریخچه تغییرات']],
+contracts:['قراردادها و بهره‌برداران','ثبت و مشاهده قراردادها، الحاقیه‌ها و سوابق بهره‌بردار.',['فهرست قراردادها','قراردادهای نزدیک به پایان','سوابق تمدید و تغییر بهره‌بردار']],
+evaluations:['ارزیابی‌ها','مدیریت فرم‌های ارزیابی و کارنامه‌های دوره‌ای.',['ارزیابی بهره‌برداران','ارزیابی ناظران مقیم','ارزیابی ناظران عالی']],
+reports:['گزارش‌های نظارتی','ثبت و جست‌وجوی گزارش‌های روزانه و دوره‌ای.',['گزارش روزانه','گزارش‌های ناظران','جست‌وجوی گزارش‌ها']],
+violations:['نواقص و تخلفات','ثبت، پیگیری و مشاهده سوابق نواقص و تخلفات.',['ثبت مورد','پیگیری رفع نقص','سوابق جرائم و ابلاغ‌ها']],
+statistics:['تحلیل آمار و فروش','تحلیل فروش، وزن محصولات و تعداد مشتریان بر اساس داده‌های ثبت‌شده.',['مقایسه دوره‌ها','روند فروش','گزارش مراکز هم‌نوع']],
+attendance:['حضور و غیاب و کارکرد','بررسی فایل‌های کارکرد دوره ۱۶ تا ۱۵ و مغایرت‌ها.',['بارگذاری Excel','بررسی کارکرد','خروجی ماهانه']],
+events:['جشنواره‌ها و مناسبت‌ها','ثبت برنامه‌ها، مستندات و گزارش نهایی رویدادها.',['تقویم برنامه‌ها','پرونده رویداد','گزارش مقایسه‌ای']],
+archive:['آرشیو آموزشی و تاریخی','نگهداری اسناد، آموزش‌ها و سوابق رویدادها.',['اسناد آموزشی','تصاویر و ویدئوها','تاریخچه مراکز']],
+requests:['درخواست‌های واگذاری','ثبت و پیگیری درخواست‌های بهره‌برداری و واگذاری غرفه.',['درخواست‌های جدید','وضعیت بررسی','گزارش پیگیری']],
+assets:['اموال','ثبت و کنترل اموال سازمانی مستقر در مراکز.',['فهرست اموال','تحویل و انتقال','صورت‌برداری']],
+users:['کاربران و دسترسی‌ها','مدیریت حساب‌ها و سطح دسترسی کاربران مجاز.',['مدیر سامانه','کارشناس آمار','گزارش فعالیت کاربران']],
+settings:['تنظیمات و پشتیبان‌گیری','تنظیمات عمومی، تاریخ شمسی و نسخه‌های پشتیبان.',['تنظیمات سامانه','پشتیبان‌گیری','سوابق تغییرات']]
+};
+function show(k){const p=pages[k]||pages.home;document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('active',b.dataset.page===k));document.getElementById('content').innerHTML='<h2>'+p[0]+'</h2><p class="muted">'+p[1]+'</p><div class="grid">'+p[2].map(x=>'<section class="card"><strong>'+x+'</strong><p class="muted">پس از اتصال داده‌ها در دسترس خواهد بود.</p></section>').join('')+'</div><section class="card"><div class="actions"><input id="q" placeholder="جست‌وجو در این بخش"><button class="primary" onclick="alert(\'این قابلیت در نسخه نمایشی است و هنوز به پایگاه داده متصل نیست.\')">جست‌وجو</button></div><div class="empty">اطلاعاتی برای نمایش وجود ندارد؛ این نسخه صرفاً نمونه رابط کاربری است.</div></section>'}
+document.querySelectorAll('.nav').forEach(b=>b.addEventListener('click',()=>show(b.dataset.page)));show('home');
+</script></body></html>
