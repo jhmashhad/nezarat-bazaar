@@ -173,13 +173,21 @@ function renderEvalEntry(){
  const a=getEvaluationRecords();a.push(d);saveEvaluationRecords(a);f.reset();document.getElementById('evalEntry').hidden=true;renderEvaluations();
  });
 }
+function escapeEvalText(value){return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
 function renderEvaluations(){
  const host=document.getElementById('evaluationList');if(!host)return;
  const q=(document.getElementById('evaluationSearch')?.value||'').trim().toLowerCase(),centers=officialCenters.concat(getCenters());
  const all=getEvaluationRecords().sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||''));
  const rows=all.filter(v=>{const c=centers.find(x=>(x.id||x.code||x.name)===v.centerId);return [c?.name,v.operator,v.resident,v.senior,v.date,v.formNo].join(' ').toLowerCase().includes(q)});
  document.getElementById('evaluationCount').textContent=all.length.toLocaleString('fa-IR');
- host.innerHTML=rows.length?rows.map(v=>{const c=centers.find(x=>(x.id||x.code||x.name)===v.centerId);const name=v.formType==='daily'?'فرم الف — روزانه':v.formType==='weekly'?'فرم ب — هفتگی':'ارزیابی دوره‌ای بهره‌بردار';const result=v.finalScore!==undefined?'امتیاز وزنی: '+v.finalScore+' · '+v.result:v.results?'میانگین ناظر مقیم: '+v.results.residentInspector+' · بهره‌بردار: '+v.results.operator+' · ناظر عالی: '+v.results.seniorInspector:'';const versionLabel=v.formVersion?.files?.length?'اصلاحیه: '+v.formVersion.files.join('، '):'نسخه پایه فرم';return '<section class="card"><strong>'+name+'</strong><p class="muted">'+(c?.name||'مرکز نامشخص')+' · '+(v.date||'')+' · شماره فرم: '+(v.formNo||'—')+'</p><p class="muted">مبنای ثبت: '+versionLabel+'</p><p>'+result+'</p><p class="muted">'+(v.operator||v.resident||'')+'</p><button class="primary" onclick="show(\'centers\');setTimeout(()=>openCenter(\''+encodeURIComponent(String(v.centerId))+'\'),250)">مشاهده پرونده مرکز</button></section>'}).join(''):'<div class="empty">سابقه ارزیابی ثبت نشده است.</div>';
+ host.innerHTML=rows.length?rows.map(v=>{
+ const c=centers.find(x=>(x.id||x.code||x.name)===v.centerId),name=v.formType==='daily'?'فرم الف — روزانه':v.formType==='weekly'?'فرم ب — دوره‌ای': 'ارزیابی دوره‌ای بهره‌بردار';
+ const result=v.finalScore!==undefined?'امتیاز وزنی: '+v.finalScore+' · '+v.result:v.results?'میانگین ناظر مقیم: '+v.results.residentInspector+' · بهره‌بردار: '+v.results.operator+' · ناظر عالی: '+v.results.seniorInspector:'';
+ const versionLabel=v.formVersion?.files?.length?'اصلاحیه: '+v.formVersion.files.join('، '):'نسخه پایه فرم';
+ const scoreRows=Object.entries(v.scores||{}).map(([k,val])=>{const score=typeof val==='object'?val.score:val,note=typeof val==='object'?val.note:'';return '<tr><td>'+escapeEvalText(k)+'</td><td>'+escapeEvalText(score??'—')+'</td><td>'+escapeEvalText(note||'—')+'</td></tr>'}).join('');
+ const details='<details class="card"><summary>مشاهده جزئیات کامل ارزیابی</summary><div class="table-wrap"><table><tbody><tr><th>ناظر مقیم</th><td>'+escapeEvalText(v.resident||'—')+'</td><th>ناظر عالی</th><td>'+escapeEvalText(v.senior||'—')+'</td></tr><tr><th>بهره‌بردار</th><td>'+escapeEvalText(v.operator||'—')+'</td><th>ارزیاب</th><td>'+escapeEvalText(v.evaluator||'—')+'</td></tr><tr><th>شماره قرارداد</th><td>'+escapeEvalText(v.contractNo||'—')+'</td><th>شماره فرم</th><td>'+escapeEvalText(v.formNo||'—')+'</td></tr></tbody></table><h4>امتیاز شاخص‌ها</h4><div class="table-wrap"><table><thead><tr><th>شاخص</th><th>امتیاز</th><th>توضیحات</th></tr></thead><tbody>'+scoreRows+'</tbody></table></div><p><b>شرح نقاط قوت، ضعف و پیشنهادها:</b> '+escapeEvalText(v.notes||'ثبت نشده')+'</p><p class="muted">نسخه مبنای فرم: '+escapeEvalText(versionLabel)+' · ثبت سامانه: '+escapeEvalText(v.createdAt?new Date(v.createdAt).toLocaleString('fa-IR'):'—')+'</p></div></details>';
+ return '<section class="card"><strong>'+name+'</strong><p class="muted">'+escapeEvalText(c?.name||'مرکز نامشخص')+' · '+escapeEvalText(v.date||'')+' · شماره فرم: '+escapeEvalText(v.formNo||'—')+'</p><p class="muted">مبنای ثبت: '+escapeEvalText(versionLabel)+'</p><p>'+escapeEvalText(result)+'</p><p class="muted">'+escapeEvalText(v.operator||v.resident||'')+'</p>'+details+'<button class="primary" onclick="show(\'centers\');setTimeout(()=>openCenter(\''+encodeURIComponent(String(v.centerId))+'\'),250)">مشاهده پرونده مرکز</button></section>';
+ }).join(''):'<div class="empty">سابقه ارزیابی ثبت نشده است.</div>';
 }
 
 function openCenter(key){
