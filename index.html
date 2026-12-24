@@ -76,7 +76,7 @@ function centerFamily(type){
  if(/خودرو/i.test(t))return 'بازار خودرو';
  return t||'سایر مراکز';
 }
-function renderCenters(){const a=officialCenters.concat(getCenters());const c=document.getElementById('centerCount');if(c)c.textContent=a.length.toLocaleString('fa-IR');filterCenters()}
+function renderCenters(){const a=officialCenters.concat(getCenters());const c=document.getElementById('centerCount');if(c)c.textContent=a.length.toLocaleString('fa-IR');const familySelect=document.getElementById('centerFamilyFilter');if(familySelect){const selected=familySelect.value;const families=[...new Set(a.map(x=>centerFamily(x.type)))];familySelect.innerHTML='<option value="">همه گروه‌های مشابه</option>'+families.map(v=>'<option value="'+escapeEvalText(v)+'">'+escapeEvalText(v)+'</option>').join('');familySelect.value=families.includes(selected)?selected:'';}filterCenters()}
 function filterCenters(){
  const q=(document.getElementById('centerSearch')?.value||'').trim().toLowerCase();
  const typ=document.getElementById('centerType')?.value||'';
