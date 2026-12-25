@@ -69,6 +69,18 @@ function showStatistics(){
  <label>شاخص رتبه‌بندی<select id="statRank"><option value="sales">فروش</option><option value="customers">تعداد مشتری</option><option value="avg">میانگین مبلغ خرید مشتری</option><option value="weight">وزن محصولات</option></select></label>
  </div><div class="actions"><button class="primary" id="statApply">اعمال فیلتر</button><button id="statExport">خروجی CSV</button></div></section>
  <div id="statisticsSummary" class="grid"></div><section class="card"><h3>گزارش مراکز و دوره‌ها</h3><div id="statisticsTable" class="table-wrap"></div></section>
+ <section class="card"><h3>مقایسه دوره‌ها و مراکز</h3>
+ <div class="grid">
+ <label>مرکز برای مقایسه سالانه<select id="statCompareCenter"><option value="">انتخاب مرکز</option>${centers.map(x=>'<option value="'+String(x.id||x.code||x.name).replace(/"/g,'&quot;')+'">'+escapeEvalText(x.name)+'</option>').join('')}</select></label>
+ <label>ماه شمسی<input id="statCompareMonth" placeholder="۰۱ تا ۱۲" maxlength="2"></label>
+ <label>سال اول<input id="statCompareYear1" placeholder="۱۴۰۴" maxlength="4"></label>
+ <label>سال دوم<input id="statCompareYear2" placeholder="۱۴۰۵" maxlength="4"></label>
+ <label>مرکز اول برای مقایسه هم‌نوع<select id="statPeer1"><option value="">انتخاب مرکز اول</option>${centers.map(x=>'<option value="'+String(x.id||x.code||x.name).replace(/"/g,'&quot;')+'">'+escapeEvalText(x.name)+'</option>').join('')}</select></label>
+ <label>مرکز دوم برای مقایسه هم‌نوع<select id="statPeer2"><option value="">انتخاب مرکز دوم</option>${centers.map(x=>'<option value="'+String(x.id||x.code||x.name).replace(/"/g,'&quot;')+'">'+escapeEvalText(x.name)+'</option>').join('')}</select></label>
+ <label>دوره مقایسه مراکز<input id="statPeerPeriod" placeholder="۱۴۰۵/۰۱" maxlength="7"></label>
+ </div><div class="actions"><button class="primary" id="statCompareRun">محاسبه مقایسه</button></div>
+ <div id="statisticsComparison"></div><div id="statisticsTrend"></div>
+ </section>
  <section class="card"><h3>رتبه‌بندی مراکز هم‌نوع</h3><p class="muted">رتبه‌بندی بر اساس شاخص انتخاب‌شده و در محدوده فیلتر جاری انجام می‌شود. برای مقایسه منصفانه، فقط مراکز دارای داده ثبت‌شده نمایش داده می‌شوند.</p><div id="statisticsRanking"></div></section>
  <p class="muted">سوابق ثبت و اصلاح آمار در همین مرورگر نگهداری می‌شود. بارگذاری فایل Excel در این نمونه هنوز به معنی استخراج خودکار داده‌های داخل فایل نیست؛ برای ورود تاریخچه سال‌های ۱۳۹۷ تا ۱۴۰۰ باید فایل‌های اصلی پردازش و تطبیق داده شوند.</p>`;
  const $=id=>document.getElementById(id);
@@ -85,6 +97,29 @@ function showStatistics(){
   $('statisticsRanking').innerHTML=ranked.length?'<table><thead><tr><th>رتبه</th><th>مرکز</th><th>شاخص</th><th>مقدار</th></tr></thead><tbody>'+ranked.map((v,i)=>'<tr><td>'+statisticsFa(i+1)+'</td><td>'+escapeEvalText(v.name)+'</td><td>'+({sales:'فروش',weight:'وزن',customers:'مشتری',avg:'میانگین خرید'}[rank])+'</td><td>'+statisticsFa(v[rank])+'</td></tr>').join('')+'</tbody></table>':'<div class="empty">داده کافی برای رتبه‌بندی وجود ندارد.</div>';
  }
  $('statSave').onclick=()=>{const centerId=$('statCenter').value,period=$('statPeriod').value.trim();if(!centerId||!/^\\d{4}\\/\\d{2}$/.test(period)){alert('مرکز و دوره شمسی با قالب سال/ماه مانند ۱۴۰۵/۰۱ الزامی است.');return}const vals=['sales','weight','customers','days','area'];for(const k of vals){const el=$('stat'+k[0].toUpperCase()+k.slice(1));if(el.value!==''&&(!Number.isFinite(Number(el.value))||Number(el.value)<0)){alert('مقادیر آماری باید عددی و غیرمنفی باشند.');return}}const center=centers.find(x=>String(x.id||x.code||x.name)===centerId);const rows=getStatisticsRecords(),existing=rows.findIndex(r=>String(r.centerId)===centerId&&r.period===period);if(existing>=0&&!confirm('برای این مرکز و دوره قبلاً آمار ثبت شده است. رکورد قبلی جایگزین شود؟'))return;const rec={id:existing>=0?rows[existing].id:'stat_'+Date.now(),centerId,centerName:center?.name||centerId,period,sales:$('statSales').value,weight:$('statWeight').value,customers:$('statCustomers').value,days:$('statDays').value,area:$('statArea').value,source:$('statSource').value,updatedAt:new Date().toISOString()};if(existing>=0)rows[existing]=rec;else rows.push(rec);putStatisticsRecords(rows);render();alert('آمار ثبت شد.');};
+
+ $('statCompareRun').onclick=()=>{
+  const norm=s=>String(s||'').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+  const rows=getStatisticsRecords(),month=norm($('statCompareMonth').value).padStart(2,'0'),y1=norm($('statCompareYear1').value),y2=norm($('statCompareYear2').value),cid=$('statCompareCenter').value;
+  const box=$('statisticsComparison'),metricNames={sales:'فروش (ریال)',weight:'وزن (کیلوگرم)',customers:'تعداد مشتری'};
+  if(!cid||!/^\\d{4}$/.test(y1)||!/^\\d{4}$/.test(y2)||!/^\\d{1,2}$/.test(month)||Number(month)<1||Number(month)>12){box.innerHTML='<p class="muted">مرکز، ماه بین ۰۱ تا ۱۲ و دو سال معتبر را وارد کنید.</p>';return}
+  const a=rows.find(r=>String(r.centerId)===cid&&r.period===y1+'/'+month),b=rows.find(r=>String(r.centerId)===cid&&r.period===y2+'/'+month);
+  let html='<h4>مقایسه ماه مشابه سال قبل</h4>';
+  if(!a||!b)html+='<p class="muted">برای هر دو سال داده ثبت‌شده وجود ندارد؛ مقدار فاقد داده صفر در نظر گرفته نشده است.</p>';
+  html+='<div class="grid">'+['sales','weight','customers'].map(k=>{if(!a||!b||a[k]===''||b[k]===''||a[k]===undefined||b[k]===undefined)return '<section class="card"><b>'+metricNames[k]+'</b><p>داده کافی برای مقایسه موجود نیست.</p></section>';const av=statisticsNumber(a[k]),bv=statisticsNumber(b[k]),delta=av?((bv-av)/av*100):null;return '<section class="card"><b>'+metricNames[k]+'</b><p>'+y1+' : '+statisticsFa(av)+'</p><p>'+y2+' : '+statisticsFa(bv)+'</p><strong>'+(delta===null?'درصد تغییر قابل محاسبه نیست':(delta>0?'رشد ':delta<0?'کاهش ':'بدون تغییر ')+statisticsFa(Math.abs(delta))+'٪')+'</strong></section>'}).join('')+'</div>';
+  const id1=$('statPeer1').value,id2=$('statPeer2').value,period=norm($('statPeerPeriod').value);
+  if(id1&&id2&&id1!==id2&&/^\\d{4}\\/\\d{2}$/.test(period)){
+   const r1=rows.find(r=>String(r.centerId)===id1&&r.period===period),r2=rows.find(r=>String(r.centerId)===id2&&r.period===period);
+   const name=id=>centers.find(x=>String(x.id||x.code||x.name)===id)?.name||id;
+   html+='<h4>مقایسه دو مرکز در یک دوره</h4>';
+   if(!r1||!r2)html+='<p class="muted">برای هر دو مرکز در این دوره داده ثبت‌شده وجود ندارد.</p>';
+   else html+='<div class="table-wrap"><table><thead><tr><th>شاخص</th><th>'+escapeEvalText(name(id1))+'</th><th>'+escapeEvalText(name(id2))+'</th></tr></thead><tbody>'+[['sales','فروش ریالی'],['weight','وزن (کیلوگرم)'],['customers','تعداد مشتری']].map(([k,n])=>'<tr><td>'+n+'</td><td>'+statisticsFa(r1[k])+'</td><td>'+statisticsFa(r2[k])+'</td></tr>').join('')+'</tbody></table></div>';
+  }
+  const trend=rows.filter(r=>String(r.centerId)===cid).sort((x,y)=>x.period.localeCompare(y.period));
+  $('statisticsTrend').innerHTML='<h4>روند ثبت‌شده مرکز</h4>'+(trend.length?['sales','weight','customers'].map(k=>{const max=Math.max(1,...trend.map(r=>statisticsNumber(r[k])));return '<section class="card"><b>'+metricNames[k]+'</b>'+trend.map(r=>'<div style="display:grid;grid-template-columns:75px 1fr 90px;gap:8px;align-items:center;margin:7px 0"><span>'+escapeEvalText(r.period)+'</span><div style="background:var(--line,#ddd);height:12px;border-radius:8px;overflow:hidden"><div style="width:'+Math.max(0,statisticsNumber(r[k])/max*100)+'%;height:12px;background:var(--accent,#287a63)"></div></div><span>'+statisticsFa(r[k])+'</span></div>').join('')+'</section>'}).join(''):'<p class="muted">برای این مرکز داده‌ای جهت نمایش روند وجود ندارد.</p>');
+  box.innerHTML=html;
+ };
+
  $('statClear').onclick=()=>['statCenter','statPeriod','statSales','statWeight','statCustomers','statDays','statArea','statSource'].forEach(id=>$(id).value='');
  $('statApply').onclick=render;$('statRank').onchange=render;
  $('statExport').onclick=()=>{const rows=filtered(),head=['دوره','شناسه مرکز','نام مرکز','فروش ریال','وزن کیلوگرم','تعداد مشتری','روز معتبر','مساحت','منبع'];const data=rows.map(r=>[r.period,r.centerId,r.centerName,r.sales,r.weight,r.customers,r.days,r.area,r.source]);const csv='\\uFEFF'+[head,...data].map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\\r\\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='آمار-فروش-مراکز.csv';a.click();URL.revokeObjectURL(url)};
