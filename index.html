@@ -42,6 +42,55 @@ assets:['اموال','ثبت و کنترل اموال سازمانی مستقر 
 users:['کاربران و دسترسی‌ها','مدیریت حساب‌ها و سطح دسترسی کاربران مجاز.',['مدیر سامانه','کارشناس آمار','گزارش فعالیت کاربران']],
 settings:['تنظیمات و پشتیبان‌گیری','تنظیمات عمومی، تاریخ شمسی و نسخه‌های پشتیبان.',['تنظیمات سامانه','پشتیبان‌گیری','سوابق تغییرات']]
 };
+
+function getStatisticsRecords(){try{return JSON.parse(localStorage.getItem('demo_statistics_records')||'[]')}catch(e){return []}}
+function putStatisticsRecords(rows){localStorage.setItem('demo_statistics_records',JSON.stringify(rows))}
+function statisticsNumber(v){const n=Number(String(v??'').replace(/[٬,،\s]/g,''));return Number.isFinite(n)?n:0}
+function statisticsFa(v){return Number(v||0).toLocaleString('fa-IR',{maximumFractionDigits:2})}
+function showStatistics(){
+ const root=document.getElementById('content');
+ const centers=officialCenters.concat(getCenters());
+ root.innerHTML=`<h2>تحلیل آمار و فروش مراکز</h2>
+ <p class="muted">ثبت و تحلیل سه شاخص مستقل فروش ریالی، وزن محصولات و تعداد مشتریان. اطلاعات فقط پس از ثبت یا ورود داده واقعی در محاسبات وارد می‌شود؛ ماه فاقد داده، صفر فرض نمی‌شود.</p>
+ <section class="card"><h3>ثبت آمار یک مرکز</h3><div class="grid">
+ <label>مرکز<select id="statCenter"><option value="">انتخاب مرکز</option>${centers.map(x=>'<option value="'+String(x.id||x.code||x.name).replace(/"/g,'&quot;')+'">'+escapeEvalText(x.name)+'</option>').join('')}</select></label>
+ <label>دوره آماری (شمسی)<input id="statPeriod" placeholder="۱۴۰۵/۰۱" maxlength="7"></label>
+ <label>فروش (ریال)<input id="statSales" type="number" min="0" step="1" placeholder="مبلغ فروش"></label>
+ <label>وزن محصولات (کیلوگرم)<input id="statWeight" type="number" min="0" step="0.01" placeholder="وزن"></label>
+ <label>تعداد مشتریان<input id="statCustomers" type="number" min="0" step="1" placeholder="تعداد"></label>
+ <label>روزهای معتبر فعالیت<input id="statDays" type="number" min="1" step="1" placeholder="اختیاری"></label>
+ <label>مساحت مرکز (مترمربع)<input id="statArea" type="number" min="0" step="0.01" placeholder="اختیاری؛ مساحت معتبر همان دوره"></label>
+ <label>منبع / توضیحات<input id="statSource" placeholder="نام فایل یا مرجع آمار"></label>
+ </div><div class="actions"><button class="primary" id="statSave">ثبت آمار</button><button id="statClear">پاک‌کردن فرم</button></div><p class="muted">هر ثبت برای یک مرکز و یک ماه است. ثبت مجدد همان مرکز و دوره، پس از تأیید، رکورد قبلی را جایگزین می‌کند و سابقه اصلاح در مرورگر حفظ می‌شود.</p></section>
+ <section class="card"><h3>فیلتر و گزارش</h3><div class="grid">
+ <label>جست‌وجوی مرکز<input id="statSearch" placeholder="نام مرکز یا کد"></label>
+ <label>از دوره<input id="statFrom" placeholder="۱۴۰۵/۰۱"></label>
+ <label>تا دوره<input id="statTo" placeholder="۱۴۰۵/۱۲"></label>
+ <label>شاخص رتبه‌بندی<select id="statRank"><option value="sales">فروش</option><option value="customers">تعداد مشتری</option><option value="avg">میانگین مبلغ خرید مشتری</option><option value="weight">وزن محصولات</option></select></label>
+ </div><div class="actions"><button class="primary" id="statApply">اعمال فیلتر</button><button id="statExport">خروجی CSV</button></div></section>
+ <div id="statisticsSummary" class="grid"></div><section class="card"><h3>گزارش مراکز و دوره‌ها</h3><div id="statisticsTable" class="table-wrap"></div></section>
+ <section class="card"><h3>رتبه‌بندی مراکز هم‌نوع</h3><p class="muted">رتبه‌بندی بر اساس شاخص انتخاب‌شده و در محدوده فیلتر جاری انجام می‌شود. برای مقایسه منصفانه، فقط مراکز دارای داده ثبت‌شده نمایش داده می‌شوند.</p><div id="statisticsRanking"></div></section>
+ <p class="muted">سوابق ثبت و اصلاح آمار در همین مرورگر نگهداری می‌شود. بارگذاری فایل Excel در این نمونه هنوز به معنی استخراج خودکار داده‌های داخل فایل نیست؛ برای ورود تاریخچه سال‌های ۱۳۹۷ تا ۱۴۰۰ باید فایل‌های اصلی پردازش و تطبیق داده شوند.</p>`;
+ const $=id=>document.getElementById(id);
+ function filtered(){
+  const q=($('statSearch').value||'').trim().toLowerCase(),from=$('statFrom').value.trim(),to=$('statTo').value.trim();
+  return getStatisticsRecords().filter(r=>{const x=centers.find(z=>String(z.id||z.code||z.name)===String(r.centerId));const name=(x?.name||r.centerName||'').toLowerCase();return (!q||name.includes(q)||String(r.centerId).toLowerCase().includes(q))&&(!from||r.period>=from)&&(!to||r.period<=to)}).sort((a,b)=>a.period.localeCompare(b.period));
+ }
+ function render(){
+  const rows=filtered(),sum=k=>rows.reduce((a,r)=>a+statisticsNumber(r[k]),0);
+  $('statisticsSummary').innerHTML=[['مجموع فروش ثبت‌شده',statisticsFa(sum('sales'))+' ریال'],['مجموع وزن ثبت‌شده',statisticsFa(sum('weight'))+' کیلوگرم'],['مجموع مشتریان ثبت‌شده',statisticsFa(sum('customers'))+' نفر'],['تعداد رکوردهای آماری',statisticsFa(rows.length)]].map(x=>'<section class="card"><strong>'+x[0]+'</strong><h3>'+x[1]+'</h3></section>').join('');
+  $('statisticsTable').innerHTML=rows.length?'<table><thead><tr><th>دوره</th><th>مرکز</th><th>فروش (ریال)</th><th>وزن (کیلوگرم)</th><th>مشتری</th><th>روز معتبر</th><th>میانگین خرید مشتری</th><th>فروش/مترمربع</th></tr></thead><tbody>'+rows.map(r=>{const x=centers.find(z=>String(z.id||z.code||z.name)===String(r.centerId));const customers=statisticsNumber(r.customers),area=statisticsNumber(r.area);return '<tr><td>'+escapeEvalText(r.period)+'</td><td>'+escapeEvalText(x?.name||r.centerName||r.centerId)+'</td><td>'+statisticsFa(r.sales)+'</td><td>'+statisticsFa(r.weight)+'</td><td>'+statisticsFa(r.customers)+'</td><td>'+statisticsFa(r.days||'—')+'</td><td>'+ (customers?statisticsFa(statisticsNumber(r.sales)/customers):'—')+'</td><td>'+(area?statisticsFa(statisticsNumber(r.sales)/area):'—')+'</td></tr>'}).join('')+'</tbody></table>':'<div class="empty">برای فیلتر انتخاب‌شده هنوز داده آماری ثبت نشده است.</div>';
+  const rank=$('statRank').value,agg=new Map();rows.forEach(r=>{const id=String(r.centerId),v=agg.get(id)||{id,name:r.centerName||id,sales:0,weight:0,customers:0};v.name=centers.find(z=>String(z.id||z.code||z.name)===id)?.name||v.name;['sales','weight','customers'].forEach(k=>v[k]+=statisticsNumber(r[k]));agg.set(id,v)});
+  const ranked=[...agg.values()].map(v=>({...v,avg:v.customers?v.sales/v.customers:0})).sort((a,b)=>b[rank]-a[rank]);
+  $('statisticsRanking').innerHTML=ranked.length?'<table><thead><tr><th>رتبه</th><th>مرکز</th><th>شاخص</th><th>مقدار</th></tr></thead><tbody>'+ranked.map((v,i)=>'<tr><td>'+statisticsFa(i+1)+'</td><td>'+escapeEvalText(v.name)+'</td><td>'+({sales:'فروش',weight:'وزن',customers:'مشتری',avg:'میانگین خرید'}[rank])+'</td><td>'+statisticsFa(v[rank])+'</td></tr>').join('')+'</tbody></table>':'<div class="empty">داده کافی برای رتبه‌بندی وجود ندارد.</div>';
+ }
+ $('statSave').onclick=()=>{const centerId=$('statCenter').value,period=$('statPeriod').value.trim();if(!centerId||!/^\\d{4}\\/\\d{2}$/.test(period)){alert('مرکز و دوره شمسی با قالب سال/ماه مانند ۱۴۰۵/۰۱ الزامی است.');return}const vals=['sales','weight','customers','days','area'];for(const k of vals){const el=$('stat'+k[0].toUpperCase()+k.slice(1));if(el.value!==''&&(!Number.isFinite(Number(el.value))||Number(el.value)<0)){alert('مقادیر آماری باید عددی و غیرمنفی باشند.');return}}const center=centers.find(x=>String(x.id||x.code||x.name)===centerId);const rows=getStatisticsRecords(),existing=rows.findIndex(r=>String(r.centerId)===centerId&&r.period===period);if(existing>=0&&!confirm('برای این مرکز و دوره قبلاً آمار ثبت شده است. رکورد قبلی جایگزین شود؟'))return;const rec={id:existing>=0?rows[existing].id:'stat_'+Date.now(),centerId,centerName:center?.name||centerId,period,sales:$('statSales').value,weight:$('statWeight').value,customers:$('statCustomers').value,days:$('statDays').value,area:$('statArea').value,source:$('statSource').value,updatedAt:new Date().toISOString()};if(existing>=0)rows[existing]=rec;else rows.push(rec);putStatisticsRecords(rows);render();alert('آمار ثبت شد.');};
+ $('statClear').onclick=()=>['statCenter','statPeriod','statSales','statWeight','statCustomers','statDays','statArea','statSource'].forEach(id=>$(id).value='');
+ $('statApply').onclick=render;$('statRank').onchange=render;
+ $('statExport').onclick=()=>{const rows=filtered(),head=['دوره','شناسه مرکز','نام مرکز','فروش ریال','وزن کیلوگرم','تعداد مشتری','روز معتبر','مساحت','منبع'];const data=rows.map(r=>[r.period,r.centerId,r.centerName,r.sales,r.weight,r.customers,r.days,r.area,r.source]);const csv='\\uFEFF'+[head,...data].map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\\r\\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='آمار-فروش-مراکز.csv';a.click();URL.revokeObjectURL(url)};
+ render();
+}
+
 function show(k){
  if(k==='uploads'){showUploads();return;}
  const p=pages[k]||pages.home;
@@ -50,6 +99,7 @@ function show(k){
  if(k==='contracts'){showContracts();return;}
  if(k==='reports'){showReports();return;}
  if(k==='evaluations'){showEvaluations();return;}
+ if(k==='statistics'){showStatistics();return;}
  const cards=p[2].map(x=>`<section class="card"><strong>${x}</strong><p class="muted">پس از اتصال داده‌ها در دسترس خواهد بود.</p></section>`).join('');
  const uploadLabel=({evaluations:"بارگذاری فرم‌ها و اطلاعات ارزیابی",statistics:"بارگذاری فایل‌های آمار و فروش",attendance:"بارگذاری فایل حضور و غیاب",reports:"بارگذاری گزارش‌های نظارتی",events:"بارگذاری مستندات جشنواره و مناسبت",archive:"بارگذاری اسناد آموزشی و تاریخی",assets:"بارگذاری فهرست اموال",requests:"بارگذاری فایل درخواست‌های واگذاری"})[k];
  const uploadAction=uploadLabel?`<div class="actions"><button class="primary" onclick="openUploadFor('${k}','${p[0]}')">${uploadLabel}</button></div>`:"";
