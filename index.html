@@ -52,6 +52,12 @@ function showStatistics(){
  const centers=officialCenters.concat(getCenters());
  root.innerHTML=`<h2>تحلیل آمار و فروش مراکز</h2>
  <p class="muted">ثبت و تحلیل سه شاخص مستقل فروش ریالی، وزن محصولات و تعداد مشتریان. اطلاعات فقط پس از ثبت یا ورود داده واقعی در محاسبات وارد می‌شود؛ ماه فاقد داده، صفر فرض نمی‌شود.</p>
+ <section class="card"><h3>ورود آمار تاریخی ۱۳۹۷ تا ۱۴۰۱</h3>
+ <p class="muted">فایل آماده‌شده تاریخچه را انتخاب کنید. ابتدا شناسه مراکز، تعداد رکوردها و تداخل با داده‌های موجود بررسی می‌شود؛ هیچ داده‌ای بدون تأیید وارد نخواهد شد.</p>
+ <div class="grid"><label>فایل داده تاریخی (JSON)<input id="historicalJsonFile" type="file" accept=".json,application/json"></label></div>
+ <div class="actions"><button id="historicalPreview" class="primary">بررسی و پیش‌نمایش فایل</button><button id="historicalConfirm" disabled>تأیید و ورود داده‌ها</button></div>
+ <div id="historicalImportPreview" class="empty">هنوز فایلی برای بررسی انتخاب نشده است.</div>
+ <p class="muted">ورود، داده‌های قبلی همان مرکز و دوره را پیش از جایگزینی در آرشیو اصلاحات نگه می‌دارد. اطلاعات در این نمونه فقط در حافظه همین مرورگر ذخیره می‌شود.</p></section>
  <section class="card"><h3>ثبت آمار یک مرکز</h3><div class="grid">
  <label>مرکز<select id="statCenter"><option value="">انتخاب مرکز</option>${centers.map(x=>'<option value="'+String(x.id||x.code||x.name).replace(/"/g,'&quot;')+'">'+escapeEvalText(x.name)+'</option>').join('')}</select></label>
  <label>دوره آماری (شمسی)<input id="statPeriod" placeholder="۱۴۰۵/۰۱" maxlength="7"></label>
@@ -84,6 +90,50 @@ function showStatistics(){
  <section class="card"><h3>رتبه‌بندی مراکز هم‌نوع</h3><p class="muted">رتبه‌بندی بر اساس شاخص انتخاب‌شده و در محدوده فیلتر جاری انجام می‌شود. برای مقایسه منصفانه، فقط مراکز دارای داده ثبت‌شده نمایش داده می‌شوند.</p><div id="statisticsRanking"></div></section>
  <p class="muted">سوابق ثبت و اصلاح آمار در همین مرورگر نگهداری می‌شود. بارگذاری فایل Excel در این نمونه هنوز به معنی استخراج خودکار داده‌های داخل فایل نیست؛ برای ورود تاریخچه سال‌های ۱۳۹۷ تا ۱۴۰۰ باید فایل‌های اصلی پردازش و تطبیق داده شوند.</p>`;
  const $=id=>document.getElementById(id);
+ let pendingHistoricalRecords=[];
+ $('historicalPreview').onclick=async()=>{
+  const file=$('historicalJsonFile').files[0],box=$('historicalImportPreview');
+  pendingHistoricalRecords=[];$('historicalConfirm').disabled=true;
+  if(!file){box.className='empty';box.textContent='ابتدا فایل JSON را انتخاب کنید.';return;}
+  try{
+   const payload=JSON.parse(await file.text());
+   if(payload.schemaVersion!==1||!Array.isArray(payload.records))throw new Error('ساختار فایل یا نسخه آن معتبر نیست.');
+   if(!officialCentersLoaded){const response=await fetch('centers.json?v=1');if(!response.ok)throw new Error('فهرست رسمی مراکز دریافت نشد.');const data=await response.json();officialCenters=data.records||[];officialCentersLoaded=true;}
+   const known=new Set(officialCenters.concat(getCenters()).map(x=>String(x.id||x.code||x.name)));
+   const valid=[],rejected=[];
+   payload.records.forEach((r,i)=>{
+    const period=String(r.period||'');
+    if(!r.centerId||!known.has(String(r.centerId))||!/^\\d{4}\\/\\d{2}$/.test(period)||!['sales','customers'].some(k=>Object.prototype.hasOwnProperty.call(r,k))){rejected.push(i+1);return;}
+    for(const k of ['sales','customers'])if(r[k]!==undefined&&r[k]!==null&&(!Number.isFinite(Number(r[k]))||Number(r[k])<0)){rejected.push(i+1);return;}
+    valid.push(r);
+   });
+   const existing=getStatisticsRecords(),keys=new Set(existing.map(r=>String(r.centerId)+'::'+r.period));
+   const collisions=valid.filter(r=>keys.has(String(r.centerId)+'::'+r.period)).length;
+   pendingHistoricalRecords=valid;
+   box.className='card';
+   box.innerHTML='<p><b>رکوردهای داخل فایل:</b> '+statisticsFa(payload.records.length)+'</p><p><b>قابل ورود با شناسه معتبر:</b> '+statisticsFa(valid.length)+'</p><p><b>ردشده به علت شناسه/ساختار/مقدار نامعتبر:</b> '+statisticsFa(rejected.length)+'</p><p><b>تداخل با مرکز و دوره موجود:</b> '+statisticsFa(collisions)+'</p><p><b>تعارض‌های ثبت‌شده در مرحله تطبیق:</b> '+statisticsFa(payload.conflictCount||0)+'</p><p class="muted">رکوردهای بدون شناسه و متعارض در فایل اصلی وارد نشده‌اند. مقدارهای صفر حفظ می‌شوند و شاخص فاقد داده به‌صورت خالی باقی می‌ماند.</p>';
+   $('historicalConfirm').disabled=!valid.length;
+  }catch(e){box.className='empty';box.textContent='امکان بررسی فایل وجود نداشت: '+e.message;}
+ };
+ $('historicalConfirm').onclick=()=>{
+  if(!pendingHistoricalRecords.length)return;
+  if(!confirm('تعداد '+pendingHistoricalRecords.length+' رکورد تاریخی وارد شود؟ در صورت وجود رکورد هم‌مرکز و هم‌دوره، نسخه قبلی در آرشیو حفظ می‌شود.'))return;
+  const rows=getStatisticsRecords(),archive=JSON.parse(localStorage.getItem('demo_statistics_import_archive')||'[]');
+  let replaced=0,added=0;
+  pendingHistoricalRecords.forEach(r=>{
+   const index=rows.findIndex(x=>String(x.centerId)===String(r.centerId)&&x.period===r.period);
+   const center=officialCenters.concat(getCenters()).find(x=>String(x.id||x.code||x.name)===String(r.centerId));
+   const incoming={id:'hist_'+r.centerId+'_'+r.period,centerId:r.centerId,centerName:center?.name||r.centerId,period:r.period,source:'ورود تاریخچه Excel؛ '+(r.sources?.sales?.sourceFile||r.sources?.customers?.sourceFile||'فایل داده تاریخی'),updatedAt:new Date().toISOString(),historical:true};
+   ['sales','customers'].forEach(k=>{if(r[k]!==undefined&&r[k]!==null)incoming[k]=r[k];});
+   if(index>=0){archive.push({...rows[index],archivedAt:new Date().toISOString(),archiveReason:'جایگزینی با ورود تاریخچه'});rows[index]={...rows[index],...incoming};replaced++;}
+   else{rows.push(incoming);added++;}
+  });
+  localStorage.setItem('demo_statistics_import_archive',JSON.stringify(archive));
+  putStatisticsRecords(rows);pendingHistoricalRecords=[];$('historicalConfirm').disabled=true;
+  $('historicalImportPreview').className='card';$('historicalImportPreview').textContent='ورود انجام شد؛ رکورد جدید: '+statisticsFa(added)+'، جایگزینی با حفظ سابقه: '+statisticsFa(replaced)+'.';
+  render();
+ };
+
  function filtered(){
   const q=($('statSearch').value||'').trim().toLowerCase(),from=$('statFrom').value.trim(),to=$('statTo').value.trim();
   return getStatisticsRecords().filter(r=>{const x=centers.find(z=>String(z.id||z.code||z.name)===String(r.centerId));const name=(x?.name||r.centerName||'').toLowerCase();return (!q||name.includes(q)||String(r.centerId).toLowerCase().includes(q))&&(!from||r.period>=from)&&(!to||r.period<=to)}).sort((a,b)=>a.period.localeCompare(b.period));
