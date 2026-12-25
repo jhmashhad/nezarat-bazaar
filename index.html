@@ -103,7 +103,7 @@ function showStatistics(){
    const valid=[],rejected=[];
    payload.records.forEach((r,i)=>{
     const period=String(r.period||'');
-    if(!r.centerId||!known.has(String(r.centerId))||!/^\\d{4}\\/\\d{2}$/.test(period)||!['sales','customers'].some(k=>Object.prototype.hasOwnProperty.call(r,k))){rejected.push(i+1);return;}
+    if(!r.centerId||!known.has(String(r.centerId))||!/^\d{4}\/\d{2}$/.test(period)||!['sales','customers'].some(k=>Object.prototype.hasOwnProperty.call(r,k))){rejected.push(i+1);return;}
     for(const k of ['sales','customers'])if(r[k]!==undefined&&r[k]!==null&&(!Number.isFinite(Number(r[k]))||Number(r[k])<0)){rejected.push(i+1);return;}
     valid.push(r);
    });
