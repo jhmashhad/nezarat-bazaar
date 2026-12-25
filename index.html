@@ -248,7 +248,7 @@ async function ensureOfficialCenters(){
 async function show(k){
  if(['home','uploads','centers','contracts','reports','evaluations','statistics'].includes(k))await ensureOfficialCenters();
  if(k==='home'){showDashboard();return;}
- if(k==='uploads'){showUploads();return;}
+ if(k==='uploads'){document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('active',b.dataset.page===k));showUploads();return;}
  const p=pages[k]||pages.home;
  document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('active',b.dataset.page===k));
  if(k==='centers'){showCenters();return;}
