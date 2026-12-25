@@ -464,7 +464,7 @@ function openCenter(key){
  showCenterHistory(key);d.scrollIntoView({behavior:'smooth'});
 }
 
-document.querySelectorAll('.nav').forEach(b=>b.addEventListener('click',()=>show(b.dataset.page)));show('home');
+document.querySelectorAll('.nav').forEach(b=>b.addEventListener('click',()=>show(b.dataset.page)));
 
 const uploadModules=[['contracts','قراردادها و بهره‌برداران'],['centers','مراکز و پرونده‌ها'],['evaluations','ارزیابی‌ها'],['statistics','تحلیل آمار و فروش'],['attendance','حضور و غیاب و کارکرد'],['assets','اموال'],['events','جشنواره‌ها و مناسبت‌ها'],['archive','آرشیو آموزشی و تاریخی'],['reports','گزارش‌های نظارتی'],['general','اسناد و مکاتبات']];
 let pendingUploadFiles=[];
@@ -532,5 +532,5 @@ function restoreUploadVersion(key,id){
  const all=getUploadVersions(),vs=all[key]||[];vs.forEach(v=>v.current=v.id===id);all[key]=vs;putUploadVersions(all);renderUploadArchive();
 }
 
-document.querySelectorAll(".nav").forEach(b=>b.addEventListener("click",()=>show(b.dataset.page)));show("home");
+document.querySelectorAll(".nav").forEach(b=>b.addEventListener("click",()=>show(b.dataset.page)));
 </script></body></html>
