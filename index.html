@@ -89,7 +89,7 @@ function statisticsFa(v){return Number(v||0).toLocaleString('fa-IR',{maximumFrac
 async function showStatistics(){
  const root=document.getElementById('content');
  if(!officialCentersLoaded){try{const response=await fetch('centers.json?v=2');if(!response.ok)throw new Error('HTTP '+response.status);const data=await response.json();officialCenters=Array.isArray(data.records)?data.records:[];officialCentersLoaded=true;}catch(error){console.error('Centers list load failed:',error);}}
- const centers=officialCenters.concat(getCenters()).filter((x,i,a)=>a.findIndex(y=>String(y.id||y.code||y.name)===String(x.id||x.code||x.name))===i);
+ const centers=getAllCenters().filter((x,i,a)=>a.findIndex(y=>String(y.id||y.code||y.name)===String(x.id||x.code||x.name))===i);
  root.innerHTML=`<h2>تحلیل آمار و فروش مراکز</h2>
  <p class="muted">ثبت و تحلیل سه شاخص مستقل فروش ریالی، وزن محصولات و تعداد مشتریان. اطلاعات فقط پس از ثبت یا ورود داده واقعی در محاسبات وارد می‌شود؛ ماه فاقد داده، صفر فرض نمی‌شود.</p>
  <section class="card"><h3>ورود آمار تاریخی ۱۳۹۷ تا ۱۴۰۱</h3>
@@ -139,7 +139,7 @@ async function showStatistics(){
    const payload=JSON.parse(await file.text());
    if(payload.schemaVersion!==1||!Array.isArray(payload.records))throw new Error('ساختار فایل یا نسخه آن معتبر نیست.');
    if(!officialCentersLoaded){const response=await fetch('centers.json?v=1');if(!response.ok)throw new Error('فهرست رسمی مراکز دریافت نشد.');const data=await response.json();officialCenters=data.records||[];officialCentersLoaded=true;}
-   const known=new Set(officialCenters.concat(getCenters()).map(x=>String(x.id||x.code||x.name)));
+   const known=new Set(getAllCenters().map(x=>String(x.id||x.code||x.name)));
    const valid=[],rejected=[];
    payload.records.forEach((r,i)=>{
     const period=String(r.period||'');
@@ -162,7 +162,7 @@ async function showStatistics(){
   let replaced=0,added=0;
   pendingHistoricalRecords.forEach(r=>{
    const index=rows.findIndex(x=>String(x.centerId)===String(r.centerId)&&x.period===r.period);
-   const center=officialCenters.concat(getCenters()).find(x=>String(x.id||x.code||x.name)===String(r.centerId));
+   const center=getAllCenters().find(x=>String(x.id||x.code||x.name)===String(r.centerId));
    const incoming={id:'hist_'+r.centerId+'_'+r.period,centerId:r.centerId,centerName:center?.name||r.centerId,period:r.period,source:'ورود تاریخچه Excel؛ '+(r.sources?.sales?.sourceFile||r.sources?.customers?.sourceFile||'فایل داده تاریخی'),updatedAt:new Date().toISOString(),historical:true};
    ['sales','customers'].forEach(k=>{if(r[k]!==undefined&&r[k]!==null)incoming[k]=r[k];});
    if(index>=0){archive.push({...rows[index],archivedAt:new Date().toISOString(),archiveReason:'جایگزینی با ورود تاریخچه'});rows[index]={...rows[index],...incoming};replaced++;}
@@ -264,10 +264,12 @@ let officialCenters=[];
 let officialCentersLoaded=false;
 function showCenters(){
  const root=document.getElementById('content');
- root.innerHTML=`<h2>فهرست مراکز و شناسنامه آن‌ها</h2><div class="actions"><button class="primary" onclick="openUploadFor(&quot;centers&quot;,&quot;اطلاعات مراکز&quot;)">بارگذاری فایل اطلاعات مراکز</button></div><p class="muted">اطلاعات پایه از فایل رسمی فهرست اماکن سازمان، به‌روزرسانی ۱۴۰۵/۰۴/۳۰ بارگذاری می‌شود. کد شناسایی ثابت در این فایل درج نشده و در این صفحه جعل یا جایگزین نشده است.</p><div class="card"><div class="actions"><input id="centerSearch" placeholder="جست‌وجو بر اساس نام، نشانی، بهره‌بردار یا نوع مرکز" oninput="filterCenters()"><select id="centerType" onchange="filterCenters()"><option value="">همه انواع مراکز</option><option>فروشگاه شهرما</option><option>بازار میوه و تره‌بار</option><option>بازار تخصصی پروتئین و شیلات</option><option>سایر بازارهای موضوعی</option></select><select id="centerFamilyFilter" onchange="filterCenters()"><option value="">همه گروه‌های مشابه</option>${[...new Set(officialCenters.concat(getCenters()).map(c=>centerFamily(c.type)))].map(v=>`<option>${v}</option>`).join('')}</select><select id="centerStatus" onchange="filterCenters()"><option value="">همه وضعیت‌ها</option><option>فعال</option><option>غیرفعال</option><option>تحویل‌شده</option><option>در دست احداث</option><option>نامشخص</option></select></div><p class="muted">تعداد مراکز این فهرست: <b id="centerCount">در حال بارگذاری…</b></p></div><div id="centerList" class="grid"><div class="empty">در حال دریافت فهرست رسمی مراکز…</div></div><section id="centerDetail" class="card" hidden></section><p class="muted">این فهرست شامل مراکزی است که در چهار جدول اصلی فایل مبنا شناسایی شدند. اطلاعات غرفه‌ها و واحدهای زیرمجموعه در گام بعد به پرونده هر مرکز اضافه می‌شود.</p>`;
+ root.innerHTML=`<h2>فهرست مراکز و شناسنامه آن‌ها</h2><div class="actions"><button class="primary" onclick="openUploadFor(&quot;centers&quot;,&quot;اطلاعات مراکز&quot;)">بارگذاری فایل اطلاعات مراکز</button></div><p class="muted">اطلاعات پایه از فایل رسمی فهرست اماکن سازمان، به‌روزرسانی ۱۴۰۵/۰۴/۳۰ بارگذاری می‌شود. کد شناسایی ثابت در این فایل درج نشده و در این صفحه جعل یا جایگزین نشده است.</p><div class="card"><div class="actions"><input id="centerSearch" placeholder="جست‌وجو بر اساس نام، نشانی، بهره‌بردار یا نوع مرکز" oninput="filterCenters()"><select id="centerType" onchange="filterCenters()"><option value="">همه انواع مراکز</option><option>فروشگاه شهرما</option><option>بازار میوه و تره‌بار</option><option>بازار تخصصی پروتئین و شیلات</option><option>سایر بازارهای موضوعی</option></select><select id="centerFamilyFilter" onchange="filterCenters()"><option value="">همه گروه‌های مشابه</option>${[...new Set(getAllCenters().map(c=>centerFamily(c.type)))].map(v=>`<option>${v}</option>`).join('')}</select><select id="centerStatus" onchange="filterCenters()"><option value="">همه وضعیت‌ها</option><option>فعال</option><option>غیرفعال</option><option>تحویل‌شده</option><option>در دست احداث</option><option>نامشخص</option></select></div><p class="muted">تعداد مراکز این فهرست: <b id="centerCount">در حال بارگذاری…</b></p></div><div id="centerList" class="grid"><div class="empty">در حال دریافت فهرست رسمی مراکز…</div></div><section id="centerDetail" class="card" hidden></section><p class="muted">این فهرست شامل مراکزی است که در چهار جدول اصلی فایل مبنا شناسایی شدند. اطلاعات غرفه‌ها و واحدهای زیرمجموعه در گام بعد به پرونده هر مرکز اضافه می‌شود.</p>`;
  if(!officialCentersLoaded){fetch('centers.json?v=1').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).then(j=>{officialCenters=j.records||[];officialCentersLoaded=true;renderCenters()}).catch(e=>{document.getElementById('centerCount').textContent='خطا در دریافت';document.getElementById('centerList').innerHTML='<div class="empty">فهرست رسمی دریافت نشد. اتصال فایل داده بررسی می‌شود.</div>';console.error(e)})}else renderCenters();
 }
 function getCenters(){try{return JSON.parse(localStorage.getItem('demo_centers')||'[]')}catch(e){return []}}
+function getAllCenters(){const unique=new Map();[...officialCenters,...getCenters()].forEach(c=>{const key=String(c.id||c.code||c.name||'').trim();if(key&&!unique.has(key))unique.set(key,c)});return [...unique.values()]}
+
 function centerFamily(type){
  const t=String(type||'').trim();
  if(/شهرما|ارزاق عمومی|فروشگاه.*زنجیره/i.test(t))return 'فروشگاه‌های شهرما و ارزاق عمومی';
@@ -281,13 +283,13 @@ function centerFamily(type){
  if(/خودرو/i.test(t))return 'بازار خودرو';
  return t||'سایر مراکز';
 }
-function renderCenters(){const a=officialCenters.concat(getCenters());const c=document.getElementById('centerCount');if(c)c.textContent=a.length.toLocaleString('fa-IR');const familySelect=document.getElementById('centerFamilyFilter');if(familySelect){const selected=familySelect.value;const families=[...new Set(a.map(x=>centerFamily(x.type)))];familySelect.innerHTML='<option value="">همه گروه‌های مشابه</option>'+families.map(v=>'<option value="'+escapeEvalText(v)+'">'+escapeEvalText(v)+'</option>').join('');familySelect.value=families.includes(selected)?selected:'';}filterCenters()}
+function renderCenters(){const a=getAllCenters();const c=document.getElementById('centerCount');if(c)c.textContent=a.length.toLocaleString('fa-IR');const familySelect=document.getElementById('centerFamilyFilter');if(familySelect){const selected=familySelect.value;const families=[...new Set(a.map(x=>centerFamily(x.type)))];familySelect.innerHTML='<option value="">همه گروه‌های مشابه</option>'+families.map(v=>'<option value="'+escapeEvalText(v)+'">'+escapeEvalText(v)+'</option>').join('');familySelect.value=families.includes(selected)?selected:'';}filterCenters()}
 function filterCenters(){
  const q=(document.getElementById('centerSearch')?.value||'').trim().toLowerCase();
  const typ=document.getElementById('centerType')?.value||'';
  const st=document.getElementById('centerStatus')?.value||'';
  const family=document.getElementById('centerFamilyFilter')?.value||'';
- const all=officialCenters.concat(getCenters());
+ const all=getAllCenters();
  const a=all.filter(x=>(!typ||x.type===typ)&&(!family||centerFamily(x.type)===family)&&(!st||x.status===st)&&[x.code,x.name,x.type,x.district,x.address,x.operator,x.activity].join(' ').toLowerCase().includes(q));
  const list=document.getElementById('centerList');if(!list)return;
  list.innerHTML=a.length?a.map(x=>`<section class="card"><strong>${x.name}</strong><p class="muted">${x.type} · گروه مشابه: ${centerFamily(x.type)} · ${x.status||'وضعیت نامشخص'}</p><p class="muted">${x.address||'نشانی ثبت نشده'}</p><p class="muted">بهره‌بردار: ${x.operator||'در فایل مبنا مشخص نشده'}</p><button class="primary" onclick="openCenter('${encodeURIComponent(x.id||x.code||x.name)}')">مشاهده شناسنامه</button></section>`).join(''):'<div class="empty">موردی با این مشخصات پیدا نشد.</div>';
@@ -307,7 +309,7 @@ function editContract(id){
  box.querySelector('h3').textContent='ویرایش اطلاعات قرارداد';f.querySelector('[type=submit]').textContent='ذخیره اصلاحات قرارداد';box.scrollIntoView({behavior:'smooth'});
 }
 function showContracts(){
- const all=getContracts();const centers=officialCenters.concat(getCenters());
+ const all=getContracts();const centers=getAllCenters();
  document.getElementById('content').innerHTML=`<h2>قراردادها و بهره‌برداران</h2><div class="actions"><button class="primary" onclick="openUploadFor(&quot;contracts&quot;,&quot;اطلاعات قراردادها&quot;)">بارگذاری فایل قراردادها</button></div><p class="muted">سوابق قرارداد، تمدید، الحاقیه، فسخ و پایان قرارداد. ثبت‌ها فعلاً در همین مرورگر نگهداری می‌شوند.</p><section class="card"><div class="actions"><input id="contractSearch" placeholder="جست‌وجو در شماره قرارداد، مرکز یا بهره‌بردار" oninput="renderContracts()"><button class="primary" onclick="document.getElementById('contractForm').hidden=false">+ ثبت قرارداد</button></div><p class="muted">تعداد قراردادها: <b id="contractCount">۰</b></p><div id="contractAlerts"></div></section><section class="card" id="contractForm" hidden><h3>ثبت قرارداد، تمدید یا الحاقیه</h3><form id="newContractForm" class="grid"><label>شماره قرارداد<input name="number" required></label><label>مرکز<select name="centerId" required><option value="">انتخاب مرکز</option>${centers.map(c=>`<option value="${escapeEvalText(c.id||c.code||c.name)}">${escapeEvalText(c.name)} — ${escapeEvalText(c.type)}</option>`).join('')}</select></label><label>نام بهره‌بردار<input name="operator" required></label><label>تاریخ شروع (شمسی)<input name="start" placeholder="۱۴۰۵/۰۱/۰۱" required></label><label>تاریخ پایان (شمسی)<input name="end" placeholder="۱۴۰۷/۰۱/۰۱" required></label><label>نوع سند<select name="kind"><option>قرارداد اصلی</option><option>تمدید</option><option>الحاقیه</option><option>اصلاحیه</option></select></label><label>مرتبط با قرارداد قبلی<select name="relatedContractId"><option value="">بدون ارتباط / قرارداد اصلی</option>${all.map(c=>`<option value="${escapeEvalText(c.id)}">${escapeEvalText(c.number)} — ${escapeEvalText(c.operator)}</option>`).join('')}</select></label><label>وضعیت<select name="status"><option>در حال اجرا</option><option>در انتظار شروع</option><option>فسخ‌شده</option><option>خاتمه‌یافته</option><option>منقضی</option></select></label><label>تاریخ فسخ یا خاتمه (شمسی، در صورت وجود)<input name="closeDate" placeholder="۱۴۰۵/۱۲/۲۹"></label><label>علت فسخ/خاتمه یا توضیحات<input name="notes"></label><div class="actions"><button class="primary" type="submit">ذخیره سابقه قرارداد</button><button type="button" onclick="document.getElementById('contractForm').hidden=true">انصراف</button></div></form><p class="muted">برای تمدید یا الحاقیه، قرارداد قبلی را در فهرست ارتباط انتخاب کن. سوابق قبلی حذف نمی‌شوند.</p></section><div id="contractList" class="grid"></div>`;
  const contractCenterSelect=document.querySelector('#newContractForm [name="centerId"]');
  const relatedContractSelect=document.querySelector('#newContractForm [name="relatedContractId"]');
@@ -361,7 +363,7 @@ function contractExpiry(c){
 }
 function renderContracts(){
  const q=(document.getElementById('contractSearch')?.value||'').trim().toLowerCase();const all=getContracts();
- const centers=officialCenters.concat(getCenters());const list=document.getElementById('contractList');if(!list)return;
+ const centers=getAllCenters();const list=document.getElementById('contractList');if(!list)return;
  document.getElementById('contractCount').textContent=all.length.toLocaleString('fa-IR');
  const alerts=all.map(c=>({c,e:contractExpiry(c)})).filter(x=>['expired','urgent','soon','notice'].includes(x.e.kind)).sort((a,b)=>(a.e.days??-999)-(b.e.days??-999));
  document.getElementById('contractAlerts').innerHTML=alerts.length?'<h3>هشدارهای وضعیت قرارداد</h3>'+alerts.map(({c,e})=>`<p><b>${escapeEvalText(e.label)}</b> — قرارداد ${escapeEvalText(c.number)}، ${escapeEvalText(centers.find(x=>(x.id||x.code||x.name)===c.centerId)?.name||'مرکز نامشخص')} — ${e.days<0?'گذشته از انقضا: '+Math.abs(e.days)+' روز':'روزهای باقی‌مانده: '+e.days}</p>`).join(''):'<p class="muted">در قراردادهای ثبت‌شده، هشدار انقضای نزدیک یا گذشته شناسایی نشد.</p>';
@@ -371,7 +373,7 @@ function renderContracts(){
 function getOperatorHistory(){try{return JSON.parse(localStorage.getItem('demo_operator_history')||'[]')}catch(e){return []}}
 function addOperatorHistory(item){const a=getOperatorHistory();a.push({...item,id:'history-'+Date.now()+'-'+Math.floor(Math.random()*10000),createdAt:new Date().toISOString()});localStorage.setItem('demo_operator_history',JSON.stringify(a))}
 function showCenterHistory(key){
- const all=officialCenters.concat(getCenters());const x=all.find(z=>(z.id||z.code||z.name)===decodeURIComponent(key));if(!x)return;
+ const all=getAllCenters();const x=all.find(z=>(z.id||z.code||z.name)===decodeURIComponent(key));if(!x)return;
  const id=x.id||x.code||x.name;const h=getOperatorHistory().filter(z=>z.centerId===id).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
  const host=document.getElementById('centerHistory');if(!host)return;
  host.innerHTML=`<h3>تاریخچه بهره‌برداران و تغییرات</h3><section class="card"><form id="historyForm" class="grid"><label>تاریخ رویداد (شمسی)<input name="date" placeholder="۱۴۰۵/۰۱/۰۱" required></label><label>نوع رویداد<select name="type"><option>تغییر بهره‌بردار</option><option>شروع بهره‌برداری</option><option>پایان بهره‌برداری</option><option>تحویل موقت</option><option>تحویل قطعی</option><option>اصلاح اطلاعات</option></select></label><label>بهره‌بردار قبلی<input name="previousOperator"></label><label>بهره‌بردار جدید<input name="nextOperator"></label><label>شماره قرارداد/مستند<input name="reference"></label><label>علت و توضیحات<input name="reason" required></label><div class="actions"><button class="primary" type="submit">ثبت رویداد در تاریخچه</button></div></form><p class="muted">رویدادهای قبلی حذف یا بازنویسی نمی‌شوند. این ثبت آزمایشی فقط در همین مرورگر نگهداری می‌شود.</p></section><div class="grid">${h.length?h.map(z=>`<section class="card"><strong>${z.type} — ${z.date}</strong><p>بهره‌بردار قبلی: ${z.previousOperator||'—'}</p><p>بهره‌بردار جدید: ${z.nextOperator||'—'}</p><p class="muted">مستند: ${z.reference||'—'}</p><p>${z.reason||''}</p></section>`).join(''):'<div class="empty">هنوز رویدادی در تاریخچه این مرکز ثبت نشده است.</div>'}</div>`;
@@ -380,7 +382,7 @@ function showCenterHistory(key){
 function getSupervisionReports(){try{return JSON.parse(localStorage.getItem('demo_supervision_reports')||'[]')}catch(e){return []}}
 function saveSupervisionReports(a){localStorage.setItem('demo_supervision_reports',JSON.stringify(a))}
 function showReports(){
- const centers=officialCenters.concat(getCenters());
+ const centers=getAllCenters();
  const root=document.getElementById('content');
  root.innerHTML=`<h2>گزارش‌های نظارتی</h2><p class="muted">ثبت گزارش روزانه ناظر و پیوند آن به پرونده مرکز. اطلاعات در این نسخه آزمایشی در حافظه همین مرورگر ذخیره می‌شود.</p><section class="card"><div class="actions"><button class="primary" onclick="document.getElementById('supervisionReportForm').hidden=false">+ ثبت گزارش نظارتی</button><input id="supervisionReportSearch" placeholder="جست‌وجو در مرکز، ناظر یا متن گزارش" oninput="renderSupervisionReports()"></div><p class="muted">تعداد گزارش‌ها: <b id="supervisionReportCount">۰</b></p></section><section class="card" id="supervisionReportForm" hidden><h3>ثبت گزارش نظارتی</h3><form id="newSupervisionReport" class="grid"><label>مرکز<select name="centerId" required><option value="">انتخاب مرکز</option>${centers.map(x=>`<option value="${x.id||x.code||x.name}">${x.name} — ${x.type||''}</option>`).join('')}</select></label><label>تاریخ گزارش (شمسی)<input name="date" placeholder="۱۴۰۵/۰۱/۰۱" required></label><label>ساعت گزارش<input name="time" placeholder="۱۴:۳۰"></label><label>نام ناظر<input name="inspector" required></label><label>سمت ناظر<select name="role"><option>ناظر مقیم</option><option>ناظر عالی</option><option>سایر</option></select></label><label>نوع گزارش<select name="kind"><option>بازدید روزانه</option><option>پیگیری نقص</option><option>گزارش وضعیت مرکز</option><option>گزارش ویژه</option></select></label><label>شرح مشاهدات<input name="observations" required></label><label>نواقص یا موارد قابل پیگیری<input name="deficiencies"></label><label>اقدام انجام‌شده<input name="action"></label><label>نتیجه / پیگیری بعدی<input name="followup"></label><div class="actions"><button class="primary" type="submit">ذخیره گزارش</button><button type="button" onclick="document.getElementById('supervisionReportForm').hidden=true">انصراف</button></div></form></section><div id="supervisionReportList"></div>`;
  document.getElementById('newSupervisionReport').addEventListener('submit',e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));d.id='report-'+Date.now();d.createdAt=new Date().toISOString();const a=getSupervisionReports();a.push(d);saveSupervisionReports(a);e.target.reset();document.getElementById('supervisionReportForm').hidden=true;renderSupervisionReports()});
@@ -389,7 +391,7 @@ function showReports(){
 function renderSupervisionReports(){
  const host=document.getElementById('supervisionReportList');if(!host)return;
  const q=(document.getElementById('supervisionReportSearch')?.value||'').trim().toLowerCase();
- const centers=officialCenters.concat(getCenters());const all=getSupervisionReports().sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||''));
+ const centers=getAllCenters();const all=getSupervisionReports().sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||''));
  const rows=all.filter(r=>{const center=centers.find(x=>(x.id||x.code||x.name)===r.centerId);return [center?.name,r.inspector,r.role,r.kind,r.observations,r.deficiencies,r.action,r.followup].join(' ').toLowerCase().includes(q)});
  const count=document.getElementById('supervisionReportCount');if(count)count.textContent=all.length.toLocaleString('fa-IR');
  host.innerHTML=rows.length?rows.map(r=>{const center=centers.find(x=>(x.id||x.code||x.name)===r.centerId);return `<section class="card"><div class="actions"><strong>${center?.name||'مرکز نامشخص'} — ${r.kind}</strong><span class="tag">${r.role}</span></div><p class="muted">${r.date||'—'} ${r.time||''} · ناظر: ${r.inspector}</p><p><b>مشاهدات:</b> ${r.observations}</p>${r.deficiencies?`<p><b>نواقص:</b> ${r.deficiencies}</p>`:''}${r.action?`<p><b>اقدام:</b> ${r.action}</p>`:''}${r.followup?`<p><b>پیگیری:</b> ${r.followup}</p>`:''}<button class="primary" onclick="show('centers');setTimeout(()=>openCenter('${encodeURIComponent(String(r.centerId))}'),250)">مشاهده پرونده مرکز</button></section>`}).join(''):'<div class="empty">گزارشی با این مشخصات ثبت نشده است.</div>';
@@ -406,14 +408,14 @@ const evalFormRows={
 function getCurrentEvaluationFormVersion(){const all=Object.values(getUploadVersions()).flat();return all.filter(v=>v.module==='evaluations'&&v.dataset==='فرم‌های رسمی ارزیابی'&&v.current).sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||''))[0]||null;}
 function showEvaluations(){
  if(!officialCentersLoaded&&!window.evalCentersLoading){window.evalCentersLoading=true;fetch('centers.json?v=1').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).then(j=>{officialCenters=j.records||[];officialCentersLoaded=true;window.evalCentersLoading=false;if(document.getElementById('evalFormType'))showEvaluations();}).catch(e=>{window.evalCentersLoading=false;console.error('بارگذاری فهرست مراکز در ارزیابی‌ها ناموفق بود',e);});}
- const centers=officialCenters.concat(getCenters());
+ const centers=getAllCenters();
  const all=getEvaluationRecords();
  document.getElementById('content').innerHTML='<h2>ارزیابی‌ها</h2><p class="muted">فرم‌ها و شاخص‌ها مطابق اسناد رسمی ارسالی، ویرایش ۰۶ مورخ ۱۵/۰۶/۱۴۰۵ طراحی شده‌اند. در صورت ابلاغ اصلاحیه، فایل جدید را از دکمه بارگذاری اصلاحیه وارد کنید؛ نسخه قبلی در بایگانی حفظ می‌شود.</p><section class="card"><div class="grid"><label>نوع فرم<select id="evalFormType" onchange="renderEvalEntry()"><option value="daily">فرم الف — ارزیابی روزانه</option><option value="weekly">فرم ب — ارزیابی هفتگی (هر دو هفته یک‌بار)</option><option value="periodic">ارزیابی دوره‌ای بهره‌بردار — FR-060-240</option></select></label><label>جست‌وجو<input id="evaluationSearch" placeholder="نام مرکز، فرد یا دوره" oninput="renderEvaluations()"></label><label>فیلتر نوع فرم<select id="evaluationTypeFilter" onchange="renderEvaluations()"><option value="">همه فرم‌ها</option><option value="daily">فرم الف — روزانه</option><option value="weekly">فرم ب — دوره‌ای</option><option value="periodic">ارزیابی دوره‌ای بهره‌بردار</option></select></label><label>از تاریخ شمسی<input id="evaluationFrom" placeholder="۱۴۰۵/۰۱/۰۱" oninput="renderEvaluations()"></label><label>تا تاریخ شمسی<input id="evaluationTo" placeholder="۱۴۰۵/۱۲/۲۹" oninput="renderEvaluations()"></label></div><div class="actions"><button onclick="exportEvaluationsCsv()">دریافت خروجی Excel (CSV)</button><button class="primary" onclick="document.getElementById(\'evalEntry\').hidden=false;renderEvalEntry()">+ ثبت ارزیابی با فرم رسمی</button><button onclick="openUploadFor(\'evaluations\',\'فرم‌های رسمی ارزیابی\');document.getElementById(\'uploadSource\').value=\'فایل اصلاحی فرم رسمی ارزیابی\'">بارگذاری فایل اصلاحی جدید</button></div><p class="muted">سوابق ثبت‌شده: <b id="evaluationCount">'+all.length.toLocaleString('fa-IR')+'</b></p></section><section class="card" id="evalEntry" hidden><div id="evalEntryBody"></div></section><div id="evaluationList"></div><section class="card"><h3>گزارش مقایسه‌ای نتایج ارزیابی</h3><p class="muted">برای جلوگیری از مقایسه نادرست، هر نوع فرم جداگانه تحلیل می‌شود. بازه‌ها را به تاریخ شمسی وارد کنید؛ خالی‌گذاشتن تاریخ یعنی بدون محدودیت از آن سمت.</p><div class="grid"><label>نوع فرم گزارش<select id="evalReportType" onchange="renderEvaluationComparison()"><option value="daily">فرم الف — روزانه</option><option value="weekly">فرم ب — هفتگی</option><option value="periodic">ارزیابی دوره‌ای بهره‌بردار</option></select></label><label>مرکز<select id="evalReportCenter" onchange="renderEvaluationComparison()"><option value="">همه مراکز</option>'+centers.map(c=>'<option value="'+(c.id||c.code||c.name)+'">'+c.name+'</option>').join('')+'</select></label><label>از تاریخ شمسی<input id="evalReportFrom" placeholder="۱۴۰۵/۰۱/۰۱" oninput="renderEvaluationComparison()"></label><label>تا تاریخ شمسی<input id="evalReportTo" placeholder="۱۴۰۵/۱۲/۲۹" oninput="renderEvaluationComparison()"></label></div><div id="evaluationComparison"></div></section>';
  renderEvalEntry();renderEvaluations();renderEvaluationComparison();
 }
 function renderEvalEntry(){
  const host=document.getElementById('evalEntryBody');if(!host)return;
- const type=document.getElementById('evalFormType').value,centers=officialCenters.concat(getCenters()),formVersion=getCurrentEvaluationFormVersion();
+ const type=document.getElementById('evalFormType').value,centers=getAllCenters(),formVersion=getCurrentEvaluationFormVersion();
  const centerOptions=centers.map(c=>'<option value="'+(c.id||c.code||c.name)+'">'+c.name+'</option>').join('');
  let fields='<label>مرکز<select name="centerId" required><option value="">انتخاب مرکز</option>'+centerOptions+'</select></label><label>تاریخ ارزیابی (شمسی)<input name="date" placeholder="۱۴۰۵/۰۹/۳۰" required></label><label>شماره فرم<input name="formNo"></label><label>نام ناظر مقیم<input name="resident"></label><label>نام ناظر عالی<input name="senior"></label>';
  if(type==='periodic') fields+='<label>نام شرکت بهره‌بردار<input name="operator" required></label><label>نام مدیرعامل<input name="ceo"></label><label>شماره قرارداد<input name="contractNo"></label><label>تاریخ شروع قرارداد<input name="contractStart"></label><label>تاریخ پایان قرارداد<input name="contractEnd"></label><label>نام ناظر / ارزیاب<input name="evaluator" required></label>';
@@ -435,7 +437,7 @@ function renderEvalEntry(){
 function escapeEvalText(value){return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
 function renderEvaluations(){
  const host=document.getElementById('evaluationList');if(!host)return;
- const q=(document.getElementById('evaluationSearch')?.value||'').trim().toLowerCase(),typeFilter=document.getElementById('evaluationTypeFilter')?.value||'',fromText=(document.getElementById('evaluationFrom')?.value||'').trim(),toText=(document.getElementById('evaluationTo')?.value||'').trim(),from=fromText?jalaliDateToUtc(fromText):null,to=toText?jalaliDateToUtc(toText):null,centers=officialCenters.concat(getCenters());
+ const q=(document.getElementById('evaluationSearch')?.value||'').trim().toLowerCase(),typeFilter=document.getElementById('evaluationTypeFilter')?.value||'',fromText=(document.getElementById('evaluationFrom')?.value||'').trim(),toText=(document.getElementById('evaluationTo')?.value||'').trim(),from=fromText?jalaliDateToUtc(fromText):null,to=toText?jalaliDateToUtc(toText):null,centers=getAllCenters();
  const all=getEvaluationRecords().sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||''));
  const hostMessage=document.getElementById('evaluationList');
  if((fromText&&from===null)||(toText&&to===null)){hostMessage.innerHTML='<div class="empty">قالب تاریخ را به‌صورت سال/ماه/روز شمسی وارد کنید.</div>';return;}
@@ -460,7 +462,7 @@ function renderEvaluationComparison(){
  const from=fromText?jalaliDateToUtc(fromText):null,to=toText?jalaliDateToUtc(toText):null;
  if((fromText&&from===null)||(toText&&to===null)){host.innerHTML='<p class="muted">قالب تاریخ را به‌صورت سال/ماه/روز شمسی وارد کنید.</p>';return;}
  if(from!==null&&to!==null&&from>to){host.innerHTML='<p class="muted">تاریخ شروع بازه نباید بعد از تاریخ پایان باشد.</p>';return;}
- const centers=officialCenters.concat(getCenters());
+ const centers=getAllCenters();
  const rows=getEvaluationRecords().filter(v=>{
   if(v.formType!==type||(centerId&&v.centerId!==centerId))return false;
   const d=jalaliDateToUtc(v.date);return d!==null&&(from===null||d>=from)&&(to===null||d<=to);
@@ -479,7 +481,7 @@ function renderEvaluationComparison(){
 
 
 function exportEvaluationsCsv(){
- const q=(document.getElementById('evaluationSearch')?.value||'').trim().toLowerCase(),typeFilter=document.getElementById('evaluationTypeFilter')?.value||'',fromText=(document.getElementById('evaluationFrom')?.value||'').trim(),toText=(document.getElementById('evaluationTo')?.value||'').trim(),from=fromText?jalaliDateToUtc(fromText):null,to=toText?jalaliDateToUtc(toText):null,centers=officialCenters.concat(getCenters());
+ const q=(document.getElementById('evaluationSearch')?.value||'').trim().toLowerCase(),typeFilter=document.getElementById('evaluationTypeFilter')?.value||'',fromText=(document.getElementById('evaluationFrom')?.value||'').trim(),toText=(document.getElementById('evaluationTo')?.value||'').trim(),from=fromText?jalaliDateToUtc(fromText):null,to=toText?jalaliDateToUtc(toText):null,centers=getAllCenters();
  if((fromText&&from===null)||(toText&&to===null)){alert('قالب تاریخ را به‌صورت سال/ماه/روز شمسی وارد کنید.');return;}
  if(from!==null&&to!==null&&from>to){alert('تاریخ شروع بازه نباید بعد از تاریخ پایان باشد.');return;}
  const rows=getEvaluationRecords().filter(v=>{const c=centers.find(x=>(x.id||x.code||x.name)===v.centerId),d=jalaliDateToUtc(v.date);return (!typeFilter||v.formType===typeFilter)&&(!fromText||d!==null&&d>=from)&&(!toText||d!==null&&d<=to)&&[c?.name,v.operator,v.resident,v.senior,v.date,v.formNo].join(' ').toLowerCase().includes(q)});
@@ -491,7 +493,7 @@ function exportEvaluationsCsv(){
 }
 
 function openCenter(key){
- const all=officialCenters.concat(getCenters());
+ const all=getAllCenters();
  const x=all.find(z=>(z.id||z.code||z.name)===decodeURIComponent(key));if(!x)return;
  const centerId=x.id||x.code||x.name;
  const related=getContracts().filter(c=>c.centerId===centerId).sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||''));
@@ -540,14 +542,14 @@ function showUploads(){
  <section class="card"><h3>۱. انتخاب فایل و محل استفاده</h3><div class="grid">
  <label>بخش مقصد<select id="uploadModule">${uploadModules.map(x=>`<option value="${x[0]}">${x[1]}</option>`).join('')}</select></label>
  <label>عنوان مجموعه اطلاعات<input id="uploadDataset" placeholder="مثلاً قراردادهای مراکز"></label>
- <label>سال / دوره اطلاعات<input id="uploadPeriod" placeholder="مثلاً ۱۴۰۵"></label><label>مرکز مرتبط (اختیاری)<select id="uploadCenter"><option value="">عمومی / چند مرکز</option>${officialCenters.concat(getCenters()).map(c=>`<option value="${c.id||c.code||c.name}">${c.name}</option>`).join('')}</select></label>
+ <label>سال / دوره اطلاعات<input id="uploadPeriod" placeholder="مثلاً ۱۴۰۵"></label><label>مرکز مرتبط (اختیاری)<select id="uploadCenter"><option value="">عمومی / چند مرکز</option>${getAllCenters().map(c=>`<option value="${c.id||c.code||c.name}">${c.name}</option>`).join('')}</select></label>
  <label>توضیحات یا منبع فایل<input id="uploadSource" placeholder="مثلاً فایل ارسالی اداره بازرگانی"></label>
  </div><p class="muted">فرمت‌های قابل انتخاب: Excel، Word، PowerPoint، PDF، تصویر، ویدئو، CSV، ZIP و سایر فایل‌ها.</p>
  <input id="uploadFiles" type="file" multiple accept=".xlsx,.xls,.csv,.doc,.docx,.ppt,.pptx,.pdf,.jpg,.jpeg,.png,.webp,.mp4,.mov,.zip,.txt">
  <div id="uploadFileInfo" class="muted" style="margin-top:12px">هنوز فایلی انتخاب نشده است.</div>
  <div class="actions" style="margin-top:14px"><button class="primary" id="stageUpload">بررسی و آماده‌سازی نسخه</button></div></section>
  <section class="card"><h3>۲. پیش‌نمایش تغییرات پیش از تأیید</h3><div id="uploadPreview" class="empty">پس از انتخاب فایل و آماده‌سازی، خلاصه نسخه جدید و نسخه جاری نمایش داده می‌شود.</div><div class="actions" style="margin-top:12px"><button class="primary" id="confirmUpload" disabled>تأیید و ثبت نسخه جدید</button></div></section>
- <section class="card"><h3>۳. نسخه جاری و بایگانی</h3><p class="muted">آخرین نسخه تأییدشده به‌عنوان نسخه جاری شناخته می‌شود. نسخه قبلی حذف نمی‌شود و در بایگانی باقی می‌ماند.</p><div class="actions"><input id="uploadArchiveSearch" placeholder="جست‌وجو در نام مجموعه، فایل یا مرکز" oninput="renderUploadArchive()"><select id="uploadArchiveCenter" onchange="renderUploadArchive()"><option value="">همه مراکز</option>${officialCenters.concat(getCenters()).map(c=>`<option value="${c.id||c.code||c.name}">${c.name}</option>`).join('')}</select></div><div id="uploadArchive"></div></section>`;
+ <section class="card"><h3>۳. نسخه جاری و بایگانی</h3><p class="muted">آخرین نسخه تأییدشده به‌عنوان نسخه جاری شناخته می‌شود. نسخه قبلی حذف نمی‌شود و در بایگانی باقی می‌ماند.</p><div class="actions"><input id="uploadArchiveSearch" placeholder="جست‌وجو در نام مجموعه، فایل یا مرکز" oninput="renderUploadArchive()"><select id="uploadArchiveCenter" onchange="renderUploadArchive()"><option value="">همه مراکز</option>${getAllCenters().map(c=>`<option value="${c.id||c.code||c.name}">${c.name}</option>`).join('')}</select></div><div id="uploadArchive"></div></section>`;
  pendingUploadFiles=[];
  const inp=document.getElementById('uploadFiles');
  inp.addEventListener('change',()=>{pendingUploadFiles=[...inp.files];document.getElementById('uploadFileInfo').innerHTML=pendingUploadFiles.length?pendingUploadFiles.map(f=>`<div>📎 ${f.name} — ${(f.size/1024).toFixed(1)} KB</div>`).join(''):'هنوز فایلی انتخاب نشده است.';});
@@ -580,7 +582,7 @@ function renderUploadArchive(){
  const host=document.getElementById('uploadArchive');if(!host)return;
  const q=(document.getElementById('uploadArchiveSearch')?.value||'').trim().toLowerCase();
  const centerFilter=document.getElementById('uploadArchiveCenter')?.value||'';
- const centers=officialCenters.concat(getCenters());
+ const centers=getAllCenters();
  const all=getUploadVersions(),rows=Object.entries(all).flatMap(([key,vs])=>vs.map(v=>({key,...v}))).sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||''));
  const filtered=rows.filter(v=>{const center=centers.find(x=>(x.id||x.code||x.name)===v.centerId);const hay=[v.dataset,v.period,v.source,v.module,center?.name,...(v.files||[]).map(f=>f.name)].join(' ').toLowerCase();return (!centerFilter||v.centerId===centerFilter)&&(!q||hay.includes(q));});
  host.innerHTML=filtered.length?filtered.map(v=>{const center=centers.find(x=>(x.id||x.code||x.name)===v.centerId);return `<section class="card"><div class="actions"><strong>${v.dataset} — دوره ${v.period}</strong><span class="tag">${v.current?'نسخه جاری':'بایگانی'}</span></div><p class="muted">${uploadModules.find(m=>m[0]===v.module)?.[1]||v.module} · مرکز: ${center?.name||'عمومی / چند مرکز'} · ثبت: ${new Date(v.createdAt).toLocaleString('fa-IR')}</p><p>${(v.files||[]).map(f=>f.name+' ('+(f.size/1024).toFixed(1)+' KB)').join('، ')}</p><p class="muted">منبع: ${v.source||'ثبت نشده'}</p>${center?`<button class="primary" onclick="show('centers');setTimeout(()=>openCenter('${encodeURIComponent(String(v.centerId))}'),250)">مشاهده پرونده مرکز</button>`:''}${!v.current?`<button class="primary" onclick="restoreUploadVersion('${v.key.replace(/'/g,"\\'")}','${v.id}')">فعال‌سازی دوباره این نسخه</button>`:''}</section>`}).join(''):'<div class="empty">نسخه‌ای با این مشخصات پیدا نشد.</div>';
