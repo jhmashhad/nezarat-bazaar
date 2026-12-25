@@ -256,10 +256,7 @@ async function show(k){
  if(k==='reports'){showReports();return;}
  if(k==='evaluations'){showEvaluations();return;}
  if(k==='statistics'){showStatistics();return;}
- const cards=p[2].map(x=>`<section class="card"><strong>${x}</strong><p class="muted">پس از اتصال داده‌ها در دسترس خواهد بود.</p></section>`).join('');
- const uploadLabel=({evaluations:"بارگذاری فرم‌ها و اطلاعات ارزیابی",statistics:"بارگذاری فایل‌های آمار و فروش",attendance:"بارگذاری فایل حضور و غیاب",reports:"بارگذاری گزارش‌های نظارتی",events:"بارگذاری مستندات جشنواره و مناسبت",archive:"بارگذاری اسناد آموزشی و تاریخی",assets:"بارگذاری فهرست اموال",requests:"بارگذاری فایل درخواست‌های واگذاری"})[k];
- const uploadAction=uploadLabel?`<div class="actions"><button class="primary" onclick="openUploadFor('${k}','${p[0]}')">${uploadLabel}</button></div>`:"";
- document.getElementById('content').innerHTML=`<h2>${p[0]}</h2>${uploadAction}<p class="muted">${p[1]}</p><div class="grid">${cards}</div><section class="card"><div class="empty">اطلاعاتی برای نمایش وجود ندارد؛ این نسخه صرفاً نمونه رابط کاربری است.</div></section>`;
+ showWorkModule(k);
 }
 let officialCenters=[];
 let officialCentersLoaded=false;
@@ -614,6 +611,44 @@ function renderUploadArchive(){
 function restoreUploadVersion(key,id){
  const all=getUploadVersions(),vs=all[key]||[];vs.forEach(v=>v.current=v.id===id);all[key]=vs;putUploadVersions(all);renderUploadArchive();
 }
+
+
+const workModules={
+ violations:{title:'نواقص و تخلفات',desc:'ثبت و پیگیری موارد انضباطی و نواقص مراکز.',fields:[['centerId','مرکز','center'],['date','تاریخ ثبت (شمسی)','text'],['subject','عنوان مورد','text'],['description','شرح تخلف یا نقص','text'],['action','اقدام / ابلاغ','text'],['status','وضعیت پیگیری','select:ثبت اولیه,در حال پیگیری,رفع شده,مختومه']]},
+ attendance:{title:'حضور و غیاب و کارکرد',desc:'ثبت مشخصات فایل کارکرد دوره ۱۶ تا ۱۵ و یادداشت مغایرت‌ها. محتوای فایل در این نمونه استخراج نمی‌شود.',fields:[['period','دوره کارکرد (مثلاً ۱۴۰۵/۰۱)','text'],['inspector','نام ناظر / کارمند','text'],['fileName','نام فایل Excel','text'],['days','روزهای کارکرد','number'],['notes','مغایرت یا توضیحات','text']]},
+ events:{title:'جشنواره‌ها و مناسبت‌ها',desc:'ثبت پرونده رویداد و پیوند آن با مراکز و مستندات.',fields:[['title','عنوان رویداد','text'],['date','تاریخ (شمسی)','text'],['centers','مراکز مشارکت‌کننده','text'],['goal','هدف و اقدامات','text'],['result','خلاصه نتیجه / آمار','text']]},
+ archive:{title:'آرشیو آموزشی و تاریخی',desc:'ثبت مشخصات اسناد آموزشی، تصاویر، ویدئوها و سوابق تاریخی.',fields:[['title','عنوان سند یا محتوا','text'],['category','دسته‌بندی','select:آموزشی,تاریخی,خبر و رویداد,تصویر و ویدئو,سایر'],['date','تاریخ سند (شمسی)','text'],['fileName','نام فایل','text'],['source','منبع / توضیحات','text']]},
+ requests:{title:'درخواست‌های واگذاری',desc:'ثبت و پیگیری درخواست‌های بهره‌برداری، اجاره یا استفاده از محل.',fields:[['centerId','محل / مرکز مرتبط','center'],['date','تاریخ درخواست (شمسی)','text'],['applicant','نام متقاضی','text'],['subject','موضوع درخواست','text'],['status','وضعیت بررسی','select:دریافت‌شده,در حال بررسی,ارجاع به کمیته,تأیید,رد,مختومه'],['notes','توضیحات و مستندات','text']]},
+ assets:{title:'اموال',desc:'ثبت اموال سازمانی مستقر در مراکز و سوابق تحویل و انتقال.',fields:[['centerId','مرکز محل استقرار','center'],['assetCode','کد یکتای مال','text'],['title','شرح مال','text'],['quantity','تعداد','number'],['status','وضعیت','select:موجود و سالم,نیازمند تعمیر,تحویل‌شده,منتقل‌شده,خارج از چرخه'],['holder','تحویل‌گیرنده / مسئول','text'],['date','تاریخ ثبت (شمسی)','text']]},
+ users:{title:'کاربران و دسترسی‌ها',desc:'این صفحه در نسخه نمایشی صرفاً فهرست نقش‌های پیش‌بینی‌شده را نشان می‌دهد؛ احراز هویت واقعی و مدیریت دسترسی تا اتصال سرور فعال نیست.',readonly:true},
+ settings:{title:'تنظیمات و پشتیبان‌گیری',desc:'تهیه و بازیابی نسخه پشتیبان از داده‌های همین مرورگر.',backup:true}
+};
+function workStoreKey(k){return 'demo_work_'+k}
+function getWorkRows(k){try{const a=JSON.parse(localStorage.getItem(workStoreKey(k))||'[]');return Array.isArray(a)?a:[]}catch(e){return []}}
+function putWorkRows(k,a){localStorage.setItem(workStoreKey(k),JSON.stringify(a))}
+function workFieldHtml(f){
+ const [id,label,type]=f;
+ if(type==='center')return '<label>'+label+'<select name="'+id+'" required><option value="">انتخاب مرکز</option>'+getAllCenters().map(c=>'<option value="'+escapeEvalText(String(c.id||c.code||c.name))+'">'+escapeEvalText(c.name)+'</option>').join('')+'</select></label>';
+ if(type.startsWith('select:'))return '<label>'+label+'<select name="'+id+'">'+type.slice(7).split(',').map(x=>'<option>'+x+'</option>').join('')+'</select></label>';
+ return '<label>'+label+'<input name="'+id+'" '+(type==='number'?'type="number" min="0" step="1"':'type="text"')+' '+(id==='title'||id==='subject'||id==='date'||id==='period'?'required':'')+'></label>';
+}
+function showWorkModule(k){
+ const m=workModules[k],root=document.getElementById('content');if(!m){root.innerHTML='<div class="empty">این بخش تعریف نشده است.</div>';return;}
+ let extra='';
+ if(m.backup)extra='<section class="card"><h3>پشتیبان‌گیری محلی</h3><p class="muted">این خروجی فقط داده‌های ذخیره‌شده در همین مرورگر را شامل می‌شود؛ فایل‌های بارگذاری‌شده و پایگاه داده مرکزی در دسترس نیستند.</p><div class="actions"><button class="primary" id="backupExport">دریافت نسخه پشتیبان JSON</button><label>بازیابی نسخه پشتیبان<input id="backupImport" type="file" accept=".json,application/json"></label></div><p id="backupStatus" class="muted"></p></section>';
+ if(m.readonly)extra='<section class="card"><h3>نقش‌های پیش‌بینی‌شده</h3><div class="grid">'+[['مدیر سامانه','دسترسی کامل و محرمانه'],['کارشناس آمار','ورود و تحلیل داده‌های آماری'],['رئیس اداره بازرگانی','دسترسی مدیریتی تعریف‌شده'],['ناظر عالی / مقیم','ثبت گزارش از طریق سازوکار تعیین‌شده؛ حساب فعال در این نسخه ندارد']].map(x=>'<section class="card"><b>'+x[0]+'</b><p class="muted">'+x[1]+'</p></section>').join('')+'</div></section>';
+ root.innerHTML='<h2>'+m.title+'</h2><p class="muted">'+m.desc+'</p>'+(!m.readonly&&!m.backup?'<section class="card"><h3>ثبت اطلاعات</h3><form id="workEntry" class="grid">'+m.fields.map(workFieldHtml).join('')+'<label>پیوست (ثبت نام فایل)<input name="fileName" type="text" placeholder="نام فایل یا مستند، در صورت وجود"></label><div class="actions"><button class="primary" type="submit">ذخیره اطلاعات</button><button type="reset">پاک‌کردن فرم</button></div></form></section>':'')+extra+(!m.readonly&&!m.backup?'<section class="card"><div class="actions"><h3>سوابق ثبت‌شده</h3><input id="workSearch" placeholder="جست‌وجو در سوابق" oninput="renderWorkRows(\''+k+'\')"><button id="workExport">خروجی CSV</button></div><div id="workRows"></div></section>':'');
+ if(m.backup){document.getElementById('backupExport').onclick=()=>{const data={schemaVersion:1,createdAt:new Date().toISOString(),data:Object.fromEntries(Object.keys(localStorage).filter(x=>x.startsWith('demo_')).map(x=>[x,localStorage.getItem(x)]))};const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='backup-nezarat-bazaar.json';a.click();URL.revokeObjectURL(a.href);document.getElementById('backupStatus').textContent='فایل پشتیبان آماده شد.';};document.getElementById('backupImport').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(d.schemaVersion!==1||!d.data||typeof d.data!=='object')throw new Error('ساختار فایل معتبر نیست');if(!confirm('بازیابی، داده‌های نمایشی فعلی را با داده‌های داخل فایل جایگزین می‌کند. ادامه می‌دهید؟'))return;Object.entries(d.data).forEach(([k,v])=>{if(k.startsWith('demo_')&&typeof v==='string')localStorage.setItem(k,v)});document.getElementById('backupStatus').textContent='بازیابی انجام شد؛ صفحه را دوباره بارگذاری کنید.';}catch(err){document.getElementById('backupStatus').textContent='خطا: '+err.message;}};return;}
+ if(m.readonly)return;
+ document.getElementById('workEntry').onsubmit=e=>{e.preventDefault();const row=Object.fromEntries(new FormData(e.target));row.id='w'+Date.now();row.createdAt=new Date().toISOString();putWorkRows(k,[...getWorkRows(k),row]);e.target.reset();renderWorkRows(k);};
+ document.getElementById('workExport').onclick=()=>{const rows=getWorkRows(k);const cols=[...new Set(rows.flatMap(x=>Object.keys(x)))];const csv='\ufeff'+[cols.join(','),...rows.map(r=>cols.map(c=>'"'+String(r[c]??'').replace(/"/g,'""')+'"').join(','))].join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download=k+'-records.csv';a.click();URL.revokeObjectURL(a.href);};
+ renderWorkRows(k);
+}
+function renderWorkRows(k){
+ const host=document.getElementById('workRows');if(!host)return;const m=workModules[k],q=(document.getElementById('workSearch')?.value||'').toLowerCase(),rows=getWorkRows(k).filter(r=>Object.values(r).join(' ').toLowerCase().includes(q)).sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||''));
+ host.innerHTML=rows.length?'<div class="table-wrap"><table><thead><tr><th>ردیف</th>'+m.fields.map(f=>'<th>'+f[1]+'</th>').join('')+'<th>عملیات</th></tr></thead><tbody>'+rows.map((r,i)=>'<tr><td>'+(i+1).toLocaleString('fa-IR')+'</td>'+m.fields.map(f=>'<td>'+escapeEvalText(r[f[0]]||'—')+'</td>').join('')+'<td><button onclick="deleteWorkRow(\''+k+'\',\''+r.id+'\')">حذف</button></td></tr>').join('')+'</tbody></table></div>':'<div class="empty">هنوز رکوردی ثبت نشده است.</div>';
+}
+function deleteWorkRow(k,id){if(!confirm('این رکورد حذف شود؟'))return;putWorkRows(k,getWorkRows(k).filter(r=>r.id!==id));renderWorkRows(k);}
 
 document.querySelectorAll(".nav").forEach(b=>b.addEventListener("click",()=>show(b.dataset.page)));
 </script></body></html>
