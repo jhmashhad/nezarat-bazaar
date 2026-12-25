@@ -86,7 +86,7 @@ function getStatisticsRecords(){try{return JSON.parse(localStorage.getItem('demo
 function putStatisticsRecords(rows){localStorage.setItem('demo_statistics_records',JSON.stringify(rows))}
 function statisticsNumber(v){const raw=String(v??'').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٬,،\s]/g,'');const n=Number(raw);return Number.isFinite(n)?n:0}
 function statisticsFa(v){return Number(v||0).toLocaleString('fa-IR',{maximumFractionDigits:2})}
-async function showStatistics(){
+async async function showStatistics(){
  const root=document.getElementById('content');
  if(!officialCentersLoaded){try{const response=await fetch('centers.json?v=2');if(!response.ok)throw new Error('HTTP '+response.status);const data=await response.json();officialCenters=Array.isArray(data.records)?data.records:[];officialCentersLoaded=true;}catch(error){console.error('Centers list load failed:',error);}}
  const centers=officialCenters.concat(getCenters()).filter((x,i,a)=>a.findIndex(y=>String(y.id||y.code||y.name)===String(x.id||x.code||x.name))===i);
