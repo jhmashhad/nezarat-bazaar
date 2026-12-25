@@ -94,7 +94,7 @@ async function showStatistics(){
  <p class="muted">ثبت و تحلیل سه شاخص مستقل فروش ریالی، وزن محصولات و تعداد مشتریان. اطلاعات فقط پس از ثبت یا ورود داده واقعی در محاسبات وارد می‌شود؛ ماه فاقد داده، صفر فرض نمی‌شود.</p>
  <section class="card"><h3>ورود آمار تاریخی ۱۳۹۷ تا ۱۴۰۱</h3>
  <p class="muted">فایل آماده‌شده تاریخچه را انتخاب کنید. ابتدا شناسه مراکز، تعداد رکوردها و تداخل با داده‌های موجود بررسی می‌شود؛ هیچ داده‌ای بدون تأیید وارد نخواهد شد.</p>
- <div class="grid"><label>فایل داده تاریخی (JSON)<input id="historicalJsonFile" type="file" accept=".json,application/json"></label></div>
+ <div class="grid"><label>بارگذاری فایل اطلاعات (Excel، CSV، JSON، Word، PowerPoint، PDF، تصویر و سایر فایل‌ها)<input id="historicalJsonFile" type="file" multiple accept=".xlsx,.xls,.xlsm,.xlsb,.csv,.tsv,.txt,.json,.doc,.docx,.docm,.odt,.rtf,.ppt,.pptx,.pptm,.odp,.pdf,.jpg,.jpeg,.png,.gif,.webp,.tif,.tiff,.bmp,.zip,.xml,.html,.htm,.ods,.numbers,.mp4,.mov,.mp3,.wav,*/*"></label></div><p class="muted">فایل‌های Excel و CSV مستقیماً خوانده و برای ورود آمار پیش‌نمایش می‌شوند. فایل‌های Word، PowerPoint، PDF، تصویر و سایر اسناد نیز قابل انتخاب و بررسی به‌عنوان مستند منبع هستند؛ استخراج خودکار جدول از همه این قالب‌ها در این نسخه فعال نیست.</p>
  <div class="actions"><button id="historicalPreview" class="primary">بررسی و پیش‌نمایش فایل</button><button id="historicalConfirm" disabled>تأیید و ورود داده‌ها</button></div>
  <div id="historicalImportPreview" class="empty">هنوز فایلی برای بررسی انتخاب نشده است.</div>
  <p class="muted">ورود، داده‌های قبلی همان مرکز و دوره را پیش از جایگزینی در آرشیو اصلاحات نگه می‌دارد. اطلاعات در این نمونه فقط در حافظه همین مرورگر ذخیره می‌شود.</p></section>
@@ -128,52 +128,81 @@ async function showStatistics(){
  <div id="statisticsComparison"></div><div id="statisticsTrend"></div>
  </section>
  <section class="card"><h3>رتبه‌بندی مراکز هم‌نوع</h3><p class="muted">رتبه‌بندی بر اساس شاخص انتخاب‌شده و در محدوده فیلتر جاری انجام می‌شود. برای مقایسه منصفانه، فقط مراکز دارای داده ثبت‌شده نمایش داده می‌شوند.</p><div id="statisticsRanking"></div></section>
- <p class="muted">سوابق ثبت و اصلاح آمار در همین مرورگر نگهداری می‌شود. بارگذاری فایل Excel در این نمونه هنوز به معنی استخراج خودکار داده‌های داخل فایل نیست؛ برای ورود تاریخچه سال‌های ۱۳۹۷ تا ۱۴۰۰ باید فایل‌های اصلی پردازش و تطبیق داده شوند.</p>`;
+ <p class="muted">سوابق ثبت و اصلاح آمار در همین مرورگر نگهداری می‌شود. فایل‌های Excel و CSV از همین بخش خوانده می‌شوند و پس از پیش‌نمایش و تأیید وارد آمار می‌شوند؛ سایر اسناد نیز قابل انتخاب و بررسی به‌عنوان مستند منبع هستند.</p>`;
  const $=id=>document.getElementById(id);
  let pendingHistoricalRecords=[];
- $('historicalPreview').onclick=async()=>{
-  const file=$('historicalJsonFile').files[0],box=$('historicalImportPreview');
-  pendingHistoricalRecords=[];$('historicalConfirm').disabled=true;
-  if(!file){box.className='empty';box.textContent='ابتدا فایل JSON را انتخاب کنید.';return;}
-  try{
-   const payload=JSON.parse(await file.text());
-   if(payload.schemaVersion!==1||!Array.isArray(payload.records))throw new Error('ساختار فایل یا نسخه آن معتبر نیست.');
-   if(!officialCentersLoaded){const response=await fetch('centers.json?v=1');if(!response.ok)throw new Error('فهرست رسمی مراکز دریافت نشد.');const data=await response.json();officialCenters=data.records||[];officialCentersLoaded=true;}
-   const known=new Set(getAllCenters().map(x=>String(x.id||x.code||x.name)));
-   const valid=[],rejected=[];
-   payload.records.forEach((r,i)=>{
-    const period=String(r.period||'');
-    if(!r.centerId||!known.has(String(r.centerId))||!/^\d{4}\/\d{2}$/.test(period)||!['sales','customers'].some(k=>Object.prototype.hasOwnProperty.call(r,k))){rejected.push(i+1);return;}
-    for(const k of ['sales','customers'])if(r[k]!==undefined&&r[k]!==null&&(!Number.isFinite(Number(r[k]))||Number(r[k])<0)){rejected.push(i+1);return;}
-    valid.push(r);
+ const normalizeStatDigits=v=>String(v??'').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).trim();
+ const loadSheetLibrary=()=>new Promise((resolve,reject)=>{
+  if(window.XLSX){resolve(window.XLSX);return;}
+  const existing=document.querySelector('script[data-xlsx-loader]');
+  if(existing){existing.addEventListener('load',()=>resolve(window.XLSX),{once:true});existing.addEventListener('error',()=>reject(new Error('کتابخانه خواندن Excel بارگذاری نشد.')),{once:true});return;}
+  const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';s.dataset.xlsxLoader='1';s.onload=()=>window.XLSX?resolve(window.XLSX):reject(new Error('کتابخانه Excel در دسترس نیست.'));s.onerror=()=>reject(new Error('دریافت ابزار خواندن Excel ناموفق بود؛ اتصال اینترنت را بررسی کنید.'));document.head.appendChild(s);
+ });
+ const findCol=(headers,aliases)=>headers.findIndex(h=>aliases.includes(normalizeStatDigits(h).toLowerCase().replace(/[\s_‌-]/g,'')));
+ const parseTabularFile=async file=>{
+  const ext=(file.name.split('.').pop()||'').toLowerCase();
+  if(ext==='json'){const p=JSON.parse(await file.text());if(p.schemaVersion===1&&Array.isArray(p.records))return p.records;if(Array.isArray(p))return p;throw new Error('ساختار JSON قابل شناسایی نیست.');}
+  if(['csv','tsv','txt','xlsx','xls','xlsm','xlsb','ods'].includes(ext)){
+   const XLSX=await loadSheetLibrary(),wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:false}),all=[];
+   wb.SheetNames.forEach(sheetName=>{
+    const rows=XLSX.utils.sheet_to_json(wb.Sheets[sheetName],{header:1,defval:null,raw:true});if(rows.length<2)return;
+    const headers=rows[0].map(v=>String(v??'').trim());
+    const ix={
+     centerId:findCol(headers,['شناسه مرکز','کد مرکز','کد شناسایی مرکز','centerid','center_id','code']),
+     centerName:findCol(headers,['نام مرکز','مرکز','نام بازار','نام فروشگاه','centername','center_name']),
+     period:findCol(headers,['دوره','ماه','دوره آماری','ماه آماری','period','date','ماه/سال']),
+     sales:findCol(headers,['فروش','فروش ریالی','مبلغ فروش','مجموع فروش','sales','sale']),
+     weight:findCol(headers,['وزن','وزن محصولات','وزن فروش','کیلوگرم','weight']),
+     customers:findCol(headers,['مشتری','مشتریان','تعداد مشتری','تعداد مشتریان','customers','customer_count']),
+     days:findCol(headers,['روزهای معتبر فعالیت','روز فعالیت','تعداد روز','days']),
+     area:findCol(headers,['مساحت','مساحت مرکز','مترمربع','area'])
+    };
+    if(ix.period<0||ix.sales<0&&ix.weight<0&&ix.customers<0)return;
+    rows.slice(1).forEach(row=>{
+     if(!row||!row.some(v=>v!==null&&String(v).trim()!==''))return;
+     const get=k=>ix[k]>=0?row[ix[k]]:undefined,rawPeriod=normalizeStatDigits(get('period')).replace(/[.-]/g,'/'),pm=rawPeriod.match(/(\d{4})\s*\/\s*(\d{1,2})/);
+     const rec={period:pm?pm[1]+'/'+pm[2].padStart(2,'0'):rawPeriod,centerId:get('centerId')===undefined?'':normalizeStatDigits(get('centerId')),centerName:get('centerName')===undefined?'':String(get('centerName')).trim(),_sheet:sheetName,_file:file.name};
+     ['sales','weight','customers','days','area'].forEach(k=>{const v=get(k);if(v!==undefined&&v!==null&&String(v).trim()!=='')rec[k]=Number(normalizeStatDigits(v).replace(/[,،٬]/g,''));});all.push(rec);
+    });
    });
-   const existing=getStatisticsRecords(),keys=new Set(existing.map(r=>String(r.centerId)+'::'+r.period));
-   const collisions=valid.filter(r=>keys.has(String(r.centerId)+'::'+r.period)).length;
-   pendingHistoricalRecords=valid;
-   box.className='card';
-   box.innerHTML='<p><b>رکوردهای داخل فایل:</b> '+statisticsFa(payload.records.length)+'</p><p><b>قابل ورود با شناسه معتبر:</b> '+statisticsFa(valid.length)+'</p><p><b>ردشده به علت شناسه/ساختار/مقدار نامعتبر:</b> '+statisticsFa(rejected.length)+'</p><p><b>تداخل با مرکز و دوره موجود:</b> '+statisticsFa(collisions)+'</p><p><b>تعارض‌های ثبت‌شده در مرحله تطبیق:</b> '+statisticsFa(payload.conflictCount||0)+'</p><p class="muted">رکوردهای بدون شناسه و متعارض در فایل اصلی وارد نشده‌اند. مقدارهای صفر حفظ می‌شوند و شاخص فاقد داده به‌صورت خالی باقی می‌ماند.</p>';
+   if(!all.length)throw new Error('ستون‌های دوره و حداقل یکی از شاخص‌های فروش، وزن یا مشتری در شیت‌ها شناسایی نشد.');return all;
+  }
+  throw new Error('این قالب سند قابل انتخاب است، اما استخراج خودکار جدول از آن در این نسخه فعال نیست.');
+ };
+ $('historicalPreview').onclick=async()=>{
+  const files=[...$('historicalJsonFile').files],box=$('historicalImportPreview');pendingHistoricalRecords=[];$('historicalConfirm').disabled=true;
+  if(!files.length){box.className='empty';box.textContent='ابتدا یک یا چند فایل را انتخاب کن.';return;}
+  try{
+   const tabular=files.filter(f=>/\.(xlsx?|xlsm|xlsb|ods|csv|tsv|txt|json)$/i.test(f.name)),docs=files.filter(f=>!tabular.includes(f));let parsed=[];
+   for(const f of tabular)parsed.push(...await parseTabularFile(f));
+   if(!officialCentersLoaded){const response=await fetch('centers.json?v=2');if(!response.ok)throw new Error('فهرست رسمی مراکز دریافت نشد.');const data=await response.json();officialCenters=data.records||[];officialCentersLoaded=true;}
+   const known=getAllCenters(),byId=new Map(known.map(x=>[String(x.id||x.code||x.name),x])),byName=new Map(known.map(x=>[String(x.name||'').trim().toLowerCase(),x])),valid=[],rejected=[];
+   parsed.forEach((r,i)=>{
+    const period=normalizeStatDigits(r.period).replace(/[.-]/g,'/'),pm=period.match(/^(\d{4})\/(\d{1,2})$/),center=byId.get(String(r.centerId||''))||byName.get(String(r.centerName||'').trim().toLowerCase());
+    if(!center||!pm||Number(pm[2])<1||Number(pm[2])>12||!['sales','weight','customers'].some(k=>r[k]!==undefined)){rejected.push(i+1);return;}
+    const clean={...r,centerId:String(center.id||center.code||center.name),period:pm[1]+'/'+pm[2].padStart(2,'0')};let bad=false;
+    for(const k of ['sales','weight','customers','days','area'])if(clean[k]!==undefined&&(!Number.isFinite(clean[k])||clean[k]<0))bad=true;
+    if(bad)rejected.push(i+1);else valid.push(clean);
+   });
+   const existing=getStatisticsRecords(),keys=new Set(existing.map(r=>String(r.centerId)+'::'+r.period)),collisions=valid.filter(r=>keys.has(String(r.centerId)+'::'+r.period)).length;
+   pendingHistoricalRecords=valid;box.className='card';
+   box.innerHTML='<p><b>فایل‌های انتخاب‌شده:</b> '+statisticsFa(files.length)+'</p><p><b>رکوردهای استخراج‌شده از Excel/CSV/JSON:</b> '+statisticsFa(parsed.length)+'</p><p><b>قابل ورود:</b> '+statisticsFa(valid.length)+'</p><p><b>ردشده یا نیازمند اصلاح:</b> '+statisticsFa(rejected.length)+'</p><p><b>تداخل با داده‌های موجود:</b> '+statisticsFa(collisions)+'</p><p><b>اسناد غیرجدولی:</b> '+statisticsFa(docs.length)+'</p>'+(docs.length?'<p class="muted">اسناد انتخاب‌شده: '+docs.map(f=>escapeEvalText(f.name)+' ('+statisticsFa(Math.ceil(f.size/1024))+' کیلوبایت)').join('، ')+'</p>':'')+'<p class="muted">فایل‌های جدولی با نام مرکز یا شناسه ثابت مرکز تطبیق داده می‌شوند. هنگام جایگزینی، سابقه قبلی حفظ می‌شود. اسناد غیرجدولی قابل انتخاب‌اند اما استخراج خودکار جدول از محتوای آن‌ها در این نسخه فعال نیست.</p>';
    $('historicalConfirm').disabled=!valid.length;
-  }catch(e){box.className='empty';box.textContent='امکان بررسی فایل وجود نداشت: '+e.message;}
+  }catch(e){box.className='empty';box.textContent='بررسی فایل ناموفق بود: '+e.message;}
  };
  $('historicalConfirm').onclick=()=>{
   if(!pendingHistoricalRecords.length)return;
-  if(!confirm('تعداد '+pendingHistoricalRecords.length+' رکورد تاریخی وارد شود؟ در صورت وجود رکورد هم‌مرکز و هم‌دوره، نسخه قبلی در آرشیو حفظ می‌شود.'))return;
-  const rows=getStatisticsRecords(),archive=JSON.parse(localStorage.getItem('demo_statistics_import_archive')||'[]');
-  let replaced=0,added=0;
+  if(!confirm('تعداد '+pendingHistoricalRecords.length+' رکورد استخراج‌شده وارد شود؟ داده قبلی هر مرکز/دوره در آرشیو حفظ می‌شود.'))return;
+  const rows=getStatisticsRecords(),archive=JSON.parse(localStorage.getItem('demo_statistics_import_archive')||'[]');let replaced=0,added=0;
   pendingHistoricalRecords.forEach(r=>{
-   const index=rows.findIndex(x=>String(x.centerId)===String(r.centerId)&&x.period===r.period);
-   const center=getAllCenters().find(x=>String(x.id||x.code||x.name)===String(r.centerId));
-   const incoming={id:'hist_'+r.centerId+'_'+r.period,centerId:r.centerId,centerName:center?.name||r.centerId,period:r.period,source:'ورود تاریخچه Excel؛ '+(r.sources?.sales?.sourceFile||r.sources?.customers?.sourceFile||'فایل داده تاریخی'),updatedAt:new Date().toISOString(),historical:true};
-   ['sales','customers'].forEach(k=>{if(r[k]!==undefined&&r[k]!==null)incoming[k]=r[k];});
-   if(index>=0){archive.push({...rows[index],archivedAt:new Date().toISOString(),archiveReason:'جایگزینی با ورود تاریخچه'});rows[index]={...rows[index],...incoming};replaced++;}
-   else{rows.push(incoming);added++;}
+   const index=rows.findIndex(x=>String(x.centerId)===String(r.centerId)&&x.period===r.period),center=getAllCenters().find(x=>String(x.id||x.code||x.name)===String(r.centerId));
+   const incoming={id:'hist_'+r.centerId+'_'+r.period,centerId:r.centerId,centerName:center?.name||r.centerName||r.centerId,period:r.period,source:'ورود فایل: '+(r._file||'فایل داده')+(r._sheet?' / شیت: '+r._sheet:''),updatedAt:new Date().toISOString(),historical:true};
+   ['sales','weight','customers','days','area'].forEach(k=>{if(r[k]!==undefined)incoming[k]=r[k];});
+   if(index>=0){archive.push({...rows[index],archivedAt:new Date().toISOString(),archiveReason:'جایگزینی با ورود فایل چندفرمتی'});rows[index]={...rows[index],...incoming};replaced++;}else{rows.push(incoming);added++;}
   });
-  localStorage.setItem('demo_statistics_import_archive',JSON.stringify(archive));
-  putStatisticsRecords(rows);pendingHistoricalRecords=[];$('historicalConfirm').disabled=true;
-  $('historicalImportPreview').className='card';$('historicalImportPreview').textContent='ورود انجام شد؛ رکورد جدید: '+statisticsFa(added)+'، جایگزینی با حفظ سابقه: '+statisticsFa(replaced)+'.';
-  render();
+  localStorage.setItem('demo_statistics_import_archive',JSON.stringify(archive));putStatisticsRecords(rows);pendingHistoricalRecords=[];$('historicalConfirm').disabled=true;
+  $('historicalImportPreview').className='card';$('historicalImportPreview').textContent='ورود انجام شد؛ رکورد جدید: '+statisticsFa(added)+'، جایگزینی با حفظ سابقه: '+statisticsFa(replaced)+'.';render();
  };
-
  function filtered(){
   const q=($('statSearch').value||'').trim().toLowerCase(),from=$('statFrom').value.trim(),to=$('statTo').value.trim();
   return getStatisticsRecords().filter(r=>{const x=centers.find(z=>String(z.id||z.code||z.name)===String(r.centerId));const name=(x?.name||r.centerName||'').toLowerCase();return (!q||name.includes(q)||String(r.centerId).toLowerCase().includes(q))&&(!from||r.period>=from)&&(!to||r.period<=to)}).sort((a,b)=>a.period.localeCompare(b.period));
