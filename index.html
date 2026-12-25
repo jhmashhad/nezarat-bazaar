@@ -109,6 +109,9 @@ function showStatistics(){
   html+='<div class="grid">'+['sales','weight','customers'].map(k=>{if(!a||!b||a[k]===''||b[k]===''||a[k]===undefined||b[k]===undefined)return '<section class="card"><b>'+metricNames[k]+'</b><p>داده کافی برای مقایسه موجود نیست.</p></section>';const av=statisticsNumber(a[k]),bv=statisticsNumber(b[k]),delta=av?((bv-av)/av*100):null;return '<section class="card"><b>'+metricNames[k]+'</b><p>'+y1+' : '+statisticsFa(av)+'</p><p>'+y2+' : '+statisticsFa(bv)+'</p><strong>'+(delta===null?'درصد تغییر قابل محاسبه نیست':(delta>0?'رشد ':delta<0?'کاهش ':'بدون تغییر ')+statisticsFa(Math.abs(delta))+'٪')+'</strong></section>'}).join('')+'</div>';
   const id1=$('statPeer1').value,id2=$('statPeer2').value,period=norm($('statPeerPeriod').value);
   if(id1&&id2&&id1!==id2&&/^\\d{4}\\/\\d{2}$/.test(period)){
+   const center1=centers.find(x=>String(x.id||x.code||x.name)===id1),center2=centers.find(x=>String(x.id||x.code||x.name)===id2);
+   if(center1&&center2&&centerFamily(center1.type)!==centerFamily(center2.type)){html+='<p class="muted">این دو مرکز هم‌گروه نیستند؛ برای مقایسه هم‌نوع، دو مرکز از یک خانواده فعالیت انتخاب کنید.</p>';$('statisticsComparison').innerHTML=html;$('statisticsTrend').innerHTML='';return;}
+
    const r1=rows.find(r=>String(r.centerId)===id1&&r.period===period),r2=rows.find(r=>String(r.centerId)===id2&&r.period===period);
    const name=id=>centers.find(x=>String(x.id||x.code||x.name)===id)?.name||id;
    html+='<h4>مقایسه دو مرکز در یک دوره</h4>';
