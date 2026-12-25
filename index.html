@@ -239,7 +239,14 @@ async function showStatistics(){
  render();
 }
 
-function show(k){
+async function ensureOfficialCenters(){
+ if(officialCentersLoaded)return officialCenters;
+ if(window.officialCentersLoading)return window.officialCentersLoading;
+ window.officialCentersLoading=fetch('centers.json?v=2').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}).then(data=>{officialCenters=Array.isArray(data.records)?data.records:[];officialCentersLoaded=true;return officialCenters;}).catch(error=>{console.error('بارگذاری فهرست رسمی مراکز ناموفق بود',error);return officialCenters;}).finally(()=>{window.officialCentersLoading=null;});
+ return window.officialCentersLoading;
+}
+async function show(k){
+ if(['uploads','centers','contracts','reports','evaluations','statistics'].includes(k))await ensureOfficialCenters();
  if(k==='uploads'){showUploads();return;}
  const p=pages[k]||pages.home;
  document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('active',b.dataset.page===k));
