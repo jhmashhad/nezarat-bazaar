@@ -7,6 +7,35 @@
 :root{--navy:#12304a;--teal:#138b88;--bg:#f3f6f8;--line:#e1e8ed;--muted:#718096}*{box-sizing:border-box}body{margin:0;font-family:Tahoma,Arial,sans-serif;background:var(--bg);color:#203040}.top{background:var(--navy);color:white;padding:16px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px}.brand{font-weight:bold;font-size:18px}.sub{font-size:12px;opacity:.8;margin-top:6px}.layout{display:flex;min-height:calc(100vh - 70px)}aside{width:245px;background:#fff;border-left:1px solid var(--line);padding:14px}main{flex:1;padding:22px;min-width:0}.nav{display:block;width:100%;text-align:right;padding:12px;border:0;border-radius:9px;background:white;color:#314454;margin:4px 0;font:inherit;cursor:pointer}.nav:hover,.nav.active{background:#e8f5f4;color:#087c79}.card{background:white;border:1px solid var(--line);border-radius:13px;padding:18px;margin:12px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.muted{color:var(--muted);font-size:13px}.empty{padding:24px;text-align:center;color:var(--muted);border:1px dashed #cbd5df;border-radius:10px;margin-top:14px}.tag{display:inline-block;background:#fff3d8;color:#8a6415;padding:5px 9px;border-radius:20px;font-size:11px}.actions{display:flex;gap:8px;flex-wrap:wrap}button.primary{background:var(--teal);color:white;border:0;border-radius:8px;padding:10px 15px;font:inherit}input,select{padding:10px;border:1px solid var(--line);border-radius:8px;font:inherit;max-width:100%}.mobile{display:none}@media(max-width:700px){.layout{display:block}aside{width:auto;border-left:0;border-bottom:1px solid var(--line);display:flex;overflow:auto;gap:4px;padding:8px}.nav{white-space:nowrap;width:auto;padding:9px 12px}main{padding:14px}.top{align-items:flex-start}.brand{font-size:15px}}
 </style></head>
 <body>
+<script>
+/* مستقل‌سازی ناوبری: این کد پیش از اسکریپت‌های اصلی اجرا می‌شود. */
+(function(){
+ const labels={
+ home:"نمای کلی سامانه",centers:"مراکز و پرونده‌ها",contracts:"قراردادها و بهره‌برداران",
+ uploads:"مرکز بارگذاری و نسخه‌ها",evaluations:"ارزیابی‌ها",reports:"گزارش‌های نظارتی",
+ violations:"نواقص و تخلفات",statistics:"تحلیل آمار و فروش",attendance:"حضور و غیاب و کارکرد",
+ events:"جشنواره‌ها و مناسبت‌ها",archive:"آرشیو آموزشی و تاریخی",requests:"درخواست‌های واگذاری",
+ assets:"اموال",users:"کاربران و دسترسی‌ها",settings:"تنظیمات و پشتیبان‌گیری"
+ };
+ document.addEventListener("click",function(event){
+   const button=event.target.closest && event.target.closest("#menu .nav[data-page]");
+   if(!button)return;
+   event.preventDefault();
+   event.stopImmediatePropagation();
+   const key=button.getAttribute("data-page");
+   document.querySelectorAll("#menu .nav").forEach(function(item){
+     item.classList.toggle("active",item===button);
+   });
+   const root=document.getElementById("content");
+   try{
+     if(typeof window.show==="function"){window.show(key);return;}
+   }catch(error){console.error("Page renderer failed:",key,error);}
+   if(root){
+     root.innerHTML="<h2>"+(labels[key]||"بخش سامانه")+"</h2><section class='card'><p>منوی انتخاب‌شده فعال شد، اما بارگذاری کامل این بخش با خطای کدهای داخلی روبه‌رو شده است.</p><p class='muted'>ناوبری مستقل فعال است؛ خطای بخش مربوطه جداگانه قابل اصلاح است.</p></section>";
+   }
+ },true);
+})();
+</script>
 <header class="top"><div><div class="brand">سامانه هوشمند مدیریت و نظارت بر بازارها و فروشگاه‌ها</div><div class="sub">نمونه اولیه رابط کاربری ـ داده واقعی هنوز متصل نیست</div></div><span class="tag">نسخه نمایشی</span></header>
 <div class="layout"><aside id="menu">
 <button class="nav active" data-page="home">نمای کلی</button>
