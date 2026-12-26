@@ -645,6 +645,20 @@ const uploadModules=[['contracts','قراردادها و بهره‌بردارا
 let pendingUploadFiles=[];
 function getUploadVersions(){try{return JSON.parse(localStorage.getItem('demo_upload_versions')||'{}')}catch(e){return {}}}
 function putUploadVersions(v){localStorage.setItem('demo_upload_versions',JSON.stringify(v))}
+let uploadDbPromise=null;
+function openUploadDb(){
+ if(!('indexedDB' in window))return Promise.reject(new Error('مرورگر ذخیره‌سازی فایل را پشتیبانی نمی‌کند.'));
+ if(uploadDbPromise)return uploadDbPromise;
+ uploadDbPromise=new Promise((resolve,reject)=>{const req=indexedDB.open('nezarat-bazaar-files',1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('files'))req.result.createObjectStore('files',{keyPath:'id'});};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||new Error('بازکردن مخزن فایل ناموفق بود.'));});
+ return uploadDbPromise;
+}
+async function storeUploadFile(id,file){
+ const db=await openUploadDb();
+ return new Promise((resolve,reject)=>{const tx=db.transaction('files','readwrite');tx.objectStore('files').put({id,name:file.name,type:file.type||'application/octet-stream',size:file.size,blob:file,lastModified:file.lastModified});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('ذخیره فایل ناموفق بود.'));tx.onabort=()=>reject(tx.error||new Error('ذخیره فایل لغو شد.'));});
+}
+async function downloadStoredUpload(id){
+ try{const db=await openUploadDb(),item=await new Promise((resolve,reject)=>{const req=db.transaction('files','readonly').objectStore('files').get(id);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});if(!item||!item.blob){alert('محتوای این فایل در این مرورگر ذخیره نشده است؛ فقط مشخصات آن در بایگانی موجود است.');return;}const url=URL.createObjectURL(item.blob),a=document.createElement('a');a.href=url;a.download=item.name||'file';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);}catch(e){alert('بازیابی فایل ناموفق بود: '+e.message);}
+}
 function openUploadFor(module,dataset){
  showUploads();
  const m=document.getElementById("uploadModule");if(m)m.value=module;
@@ -654,7 +668,7 @@ function openUploadFor(module,dataset){
 function showUploads(){
  const root=document.getElementById('content');
  root.innerHTML=`<h2>مرکز بارگذاری و به‌روزرسانی اطلاعات</h2>
- <p class="muted">بارگذاری فایل‌های جدید، ثبت نسخه جاری و نگهداری سوابق نسخه‌های قبلی. در این نمونه، اطلاعات فایل و سوابق نسخه‌بندی در همین مرورگر ثبت می‌شود؛ محتوای فایل‌ها هنوز به داده‌های سامانه متصل یا استخراج نمی‌شود.</p>
+ <p class="muted">بارگذاری فایل‌های جدید، ثبت نسخه جاری و نگهداری سوابق نسخه‌های قبلی. فایل‌ها در حافظه محلی همین مرورگر ذخیره می‌شوند و از بایگانی قابل دریافت‌اند؛ این ذخیره‌سازی بین دستگاه‌ها یا کاربران همگام نیست.</p>
  <section class="card"><h3>۱. انتخاب فایل و محل استفاده</h3><div class="grid">
  <label>بخش مقصد<select id="uploadModule">${uploadModules.map(x=>`<option value="${x[0]}">${x[1]}</option>`).join('')}</select></label>
  <label>عنوان مجموعه اطلاعات<input id="uploadDataset" placeholder="مثلاً قراردادهای مراکز"></label>
@@ -683,16 +697,20 @@ function stageUpload(){
  preview.innerHTML=`<p><b>مجموعه:</b> ${dataset} | <b>دوره:</b> ${period}</p><p><b>فایل‌های جدید:</b> ${pendingUploadFiles.length}</p><p><b>نسخه جاری قبلی:</b> ${current?current.period+' — '+current.files.map(f=>f.name).join('، '):'نسخه قبلی ثبت نشده'}</p><p><b>پس از تأیید:</b> نسخه جدید جاری می‌شود و نسخه قبلی با سوابقش به بایگانی منتقل خواهد شد.</p><p class="muted">توجه: این نمونه فقط فراداده فایل‌ها را ثبت می‌کند؛ برای استخراج محتوای فایل و به‌روزرسانی واقعی اطلاعات، اتصال پردازشگر فایل و پایگاه داده مرکزی لازم است.</p>`;
  document.getElementById('confirmUpload').disabled=false;
 }
-function confirmUpload(){
+async function confirmUpload(){
  if(!pendingUploadFiles.length)return;
+ const btn=document.getElementById('confirmUpload');btn.disabled=true;btn.textContent='در حال ذخیره فایل‌ها…';
  const module=document.getElementById('uploadModule').value,dataset=document.getElementById('uploadDataset').value.trim(),period=document.getElementById('uploadPeriod').value.trim(),centerId=document.getElementById('uploadCenter').value,key=uploadKey();
- const all=getUploadVersions(),versions=all[key]||[];
- versions.forEach(v=>v.current=false);
- const version={id:'v'+Date.now(),module,dataset,period,centerId,source:document.getElementById('uploadSource').value.trim(),createdAt:new Date().toISOString(),files:pendingUploadFiles.map(f=>({name:f.name,size:f.size,type:f.type||'نامشخص'})),current:true};
- versions.push(version);all[key]=versions;putUploadVersions(all);
- pendingUploadFiles=[];document.getElementById('uploadFiles').value='';document.getElementById('uploadFileInfo').textContent='نسخه جدید ثبت شد؛ فایل‌ها در این نمونه فقط به‌صورت مشخصات ثبت شده‌اند.';
- document.getElementById('confirmUpload').disabled=true;document.getElementById('uploadPreview').className='empty';document.getElementById('uploadPreview').textContent='نسخه جدید ثبت شد و نسخه قبلی در بایگانی حفظ شد.';
- renderUploadArchive();
+ try{
+  const versionId='v'+Date.now(),fileEntries=[];
+  for(let i=0;i<pendingUploadFiles.length;i++){const f=pendingUploadFiles[i],fileId=versionId+'_f'+i;await storeUploadFile(fileId,f);fileEntries.push({id:fileId,name:f.name,size:f.size,type:f.type||'نامشخص'});}
+  const all=getUploadVersions(),versions=all[key]||[];versions.forEach(v=>v.current=false);
+  versions.push({id:versionId,module,dataset,period,centerId,source:document.getElementById('uploadSource').value.trim(),createdAt:new Date().toISOString(),files:fileEntries,current:true});
+  all[key]=versions;putUploadVersions(all);pendingUploadFiles=[];document.getElementById('uploadFiles').value='';
+  document.getElementById('uploadFileInfo').textContent='فایل‌ها در حافظه محلی همین مرورگر ذخیره شدند.';
+  document.getElementById('uploadPreview').className='empty';document.getElementById('uploadPreview').textContent='نسخه جدید ثبت شد؛ نسخه‌های قبلی در بایگانی حفظ شدند.';renderUploadArchive();
+ }catch(e){document.getElementById('uploadPreview').className='empty';document.getElementById('uploadPreview').textContent='ذخیره فایل کامل نشد: '+e.message+' — فضای ذخیره‌سازی مرورگر یا مجوز آن را بررسی کنید.';}
+ finally{btn.disabled=true;btn.textContent='تأیید و ثبت نسخه جدید';}
 }
 function renderUploadArchive(){
  const host=document.getElementById('uploadArchive');if(!host)return;
@@ -701,7 +719,7 @@ function renderUploadArchive(){
  const centers=getAllCenters();
  const all=getUploadVersions(),rows=Object.entries(all).flatMap(([key,vs])=>vs.map(v=>({key,...v}))).sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||''));
  const filtered=rows.filter(v=>{const center=centers.find(x=>(x.id||x.code||x.name)===v.centerId);const hay=[v.dataset,v.period,v.source,v.module,center?.name,...(v.files||[]).map(f=>f.name)].join(' ').toLowerCase();return (!centerFilter||v.centerId===centerFilter)&&(!q||hay.includes(q));});
- host.innerHTML=filtered.length?filtered.map(v=>{const center=centers.find(x=>(x.id||x.code||x.name)===v.centerId);return `<section class="card"><div class="actions"><strong>${v.dataset} — دوره ${v.period}</strong><span class="tag">${v.current?'نسخه جاری':'بایگانی'}</span></div><p class="muted">${uploadModules.find(m=>m[0]===v.module)?.[1]||v.module} · مرکز: ${center?.name||'عمومی / چند مرکز'} · ثبت: ${new Date(v.createdAt).toLocaleString('fa-IR')}</p><p>${(v.files||[]).map(f=>f.name+' ('+(f.size/1024).toFixed(1)+' KB)').join('، ')}</p><p class="muted">منبع: ${v.source||'ثبت نشده'}</p>${center?`<button class="primary" onclick="show('centers');setTimeout(()=>openCenter('${encodeURIComponent(String(v.centerId))}'),250)">مشاهده پرونده مرکز</button>`:''}${!v.current?`<button class="primary" onclick="restoreUploadVersion('${v.key.replace(/'/g,"\\'")}','${v.id}')">فعال‌سازی دوباره این نسخه</button>`:''}</section>`}).join(''):'<div class="empty">نسخه‌ای با این مشخصات پیدا نشد.</div>';
+ host.innerHTML=filtered.length?filtered.map(v=>{const center=centers.find(x=>(x.id||x.code||x.name)===v.centerId);const files=(v.files||[]).map(f=>'<li>'+escapeEvalText(f.name)+' ('+(f.size/1024).toFixed(1)+' KB) '+(f.id?'<button type="button" onclick="downloadStoredUpload(\''+escapeEvalText(f.id)+'\')">دریافت فایل</button>':'<span class="muted">(فقط مشخصات فایل)</span>')+'</li>').join('');return '<section class="card"><div class="actions"><strong>'+escapeEvalText(v.dataset)+' — دوره '+escapeEvalText(v.period)+'</strong><span class="tag">'+(v.current?'نسخه جاری':'بایگانی')+'</span></div><p class="muted">'+(uploadModules.find(m=>m[0]===v.module)?.[1]||v.module)+' · مرکز: '+escapeEvalText(center?.name||'عمومی / چند مرکز')+' · ثبت: '+new Date(v.createdAt).toLocaleString('fa-IR')+'</p><ul>'+files+'</ul><p class="muted">منبع: '+escapeEvalText(v.source||'ثبت نشده')+'</p>'+(center?'<button class="primary" onclick="show(\'centers\');setTimeout(()=>openCenter(\''+encodeURIComponent(String(v.centerId))+'\'),250)">مشاهده پرونده مرکز</button>':'')+(!v.current?'<button class="primary" onclick="restoreUploadVersion(\''+String(v.key).replace(/'/g,"\\'")+'\',\''+String(v.id)+'\')">فعال‌سازی دوباره این نسخه</button>':'')+'</section>';}).join(''):'<div class="empty">نسخه‌ای با این مشخصات پیدا نشد.</div>';
 }
 function restoreUploadVersion(key,id){
  const all=getUploadVersions(),vs=all[key]||[];vs.forEach(v=>v.current=v.id===id);all[key]=vs;putUploadVersions(all);renderUploadArchive();
