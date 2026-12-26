@@ -763,5 +763,6 @@ function renderWorkRows(k){
 }
 function deleteWorkRow(k,id){if(!confirm('این رکورد حذف شود؟'))return;putWorkRows(k,getWorkRows(k).filter(r=>r.id!==id));renderWorkRows(k);}
 
-document.querySelectorAll(".nav").forEach(b=>b.addEventListener("click",()=>show(b.dataset.page)));
+// بارگذاری داشبورد تعاملی در اولین ورود؛ صفحه اولیه نباید کارت‌های نمایشیِ بدون عملکرد نشان دهد.
+show("home").catch(error=>{console.error("Dashboard initialization failed:",error);const root=document.getElementById("content");if(root)root.innerHTML="<section class=\"card\"><h2>نمای کلی سامانه</h2><p>بارگذاری داشبورد با خطا روبه‌رو شد. از منوهای کناری برای ورود به بخش‌ها استفاده کنید.</p></section>";});
 </script></body></html>
