@@ -94,7 +94,7 @@ async function showStatistics(){
  <p class="muted">ثبت و تحلیل سه شاخص مستقل فروش ریالی، وزن محصولات و تعداد مشتریان. اطلاعات فقط پس از ثبت یا ورود داده واقعی در محاسبات وارد می‌شود؛ ماه فاقد داده، صفر فرض نمی‌شود.</p>
  <section class="card"><h3>ورود آمار تاریخی ۱۳۹۷ تا ۱۴۰۱</h3>
  <p class="muted">فایل آماده‌شده تاریخچه را انتخاب کنید. ابتدا شناسه مراکز، تعداد رکوردها و تداخل با داده‌های موجود بررسی می‌شود؛ هیچ داده‌ای بدون تأیید وارد نخواهد شد.</p>
- <div class="grid"><label>بارگذاری فایل اطلاعات (Excel، CSV، JSON، Word، PowerPoint، PDF، تصویر و سایر فایل‌ها)<input id="historicalJsonFile" type="file" multiple accept=".xlsx,.xls,.xlsm,.xlsb,.csv,.tsv,.txt,.json,.doc,.docx,.docm,.odt,.rtf,.ppt,.pptx,.pptm,.odp,.pdf,.jpg,.jpeg,.png,.gif,.webp,.tif,.tiff,.bmp,.zip,.xml,.html,.htm,.ods,.numbers,.mp4,.mov,.mp3,.wav,*/*"></label></div><p class="muted">فایل‌های Excel و CSV مستقیماً خوانده و برای ورود آمار پیش‌نمایش می‌شوند. فایل‌های Word، PowerPoint، PDF، تصویر و سایر اسناد نیز قابل انتخاب و بررسی به‌عنوان مستند منبع هستند؛ استخراج خودکار جدول از همه این قالب‌ها در این نسخه فعال نیست.</p>
+ <div class="grid"><label>بارگذاری فایل اطلاعات (Excel، CSV، JSON، Word، PowerPoint، PDF، تصویر و سایر فایل‌ها)<input id="historicalJsonFile" type="file" multiple accept=".xlsx,.xls,.xlsm,.xlsb,.csv,.tsv,.txt,.json,.doc,.docx,.docm,.odt,.rtf,.ppt,.pptx,.pptm,.odp,.pdf,.jpg,.jpeg,.png,.gif,.webp,.tif,.tiff,.bmp,.zip,.xml,.html,.htm,.ods,.numbers,.mp4,.mov,.mp3,.wav,*/*"></label></div><p class="muted">Excel، CSV، Word، PowerPoint، PDF متنی و تصویرِ دارای جدول برای استخراج خودکار بررسی می‌شوند. فایل‌های اسکن‌شده PDF و برخی قالب‌های قدیمی ممکن است به تبدیل نیاز داشته باشند.</p>
  <div class="actions"><button id="historicalPreview" class="primary">بررسی و پیش‌نمایش فایل</button><button id="historicalConfirm" disabled>تأیید و ورود داده‌ها</button></div>
  <div id="historicalImportPreview" class="empty">هنوز فایلی برای بررسی انتخاب نشده است.</div>
  <p class="muted">ورود، داده‌های قبلی همان مرکز و دوره را پیش از جایگزینی در آرشیو اصلاحات نگه می‌دارد. اطلاعات در این نمونه فقط در حافظه همین مرورگر ذخیره می‌شود.</p></section>
@@ -128,7 +128,7 @@ async function showStatistics(){
  <div id="statisticsComparison"></div><div id="statisticsTrend"></div>
  </section>
  <section class="card"><h3>رتبه‌بندی مراکز هم‌نوع</h3><p class="muted">رتبه‌بندی بر اساس شاخص انتخاب‌شده و در محدوده فیلتر جاری انجام می‌شود. برای مقایسه منصفانه، فقط مراکز دارای داده ثبت‌شده نمایش داده می‌شوند.</p><div id="statisticsRanking"></div></section>
- <p class="muted">سوابق ثبت و اصلاح آمار در همین مرورگر نگهداری می‌شود. فایل‌های Excel و CSV از همین بخش خوانده می‌شوند و پس از پیش‌نمایش و تأیید وارد آمار می‌شوند؛ سایر اسناد نیز قابل انتخاب و بررسی به‌عنوان مستند منبع هستند.</p>`;
+ <p class="muted">سوابق ثبت و اصلاح آمار در همین مرورگر نگهداری می‌شود. فایل‌های Excel، CSV، Word، PowerPoint، PDF متنی و تصاویر جدولی در صورت شناسایی ساختار مناسب، پس از پیش‌نمایش و تأیید قابل ورود هستند.</p>`;
  const $=id=>document.getElementById(id);
  let pendingHistoricalRecords=[];
  const normalizeStatDigits=v=>String(v??'').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).trim();
@@ -139,42 +139,91 @@ async function showStatistics(){
   const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';s.dataset.xlsxLoader='1';s.onload=()=>window.XLSX?resolve(window.XLSX):reject(new Error('کتابخانه Excel در دسترس نیست.'));s.onerror=()=>reject(new Error('دریافت ابزار خواندن Excel ناموفق بود؛ اتصال اینترنت را بررسی کنید.'));document.head.appendChild(s);
  });
  const findCol=(headers,aliases)=>headers.findIndex(h=>aliases.includes(normalizeStatDigits(h).toLowerCase().replace(/[\s_‌-]/g,'')));
+ const parseRowsToRecords=(rows,fileName,sheetName='')=>{
+  if(!rows||rows.length<2)return [];
+  let headerIndex=rows.findIndex(row=>row&&row.some(v=>/فروش|sales|دوره|ماه|period|مشتری|customer|وزن|weight/i.test(String(v??''))));
+  if(headerIndex<0)headerIndex=0;
+  const headers=(rows[headerIndex]||[]).map(v=>String(v??'').trim());
+  const ix={
+   centerId:findCol(headers,['شناسه مرکز','کد مرکز','کد شناسایی مرکز','centerid','center_id','code']),
+   centerName:findCol(headers,['نام مرکز','مرکز','نام بازار','نام فروشگاه','centername','center_name']),
+   period:findCol(headers,['دوره','ماه','دوره آماری','ماه آماری','period','date','ماه/سال']),
+   sales:findCol(headers,['فروش','فروش ریالی','مبلغ فروش','مجموع فروش','sales','sale']),
+   weight:findCol(headers,['وزن','وزن محصولات','وزن فروش','کیلوگرم','weight']),
+   customers:findCol(headers,['مشتری','مشتریان','تعداد مشتری','تعداد مشتریان','customers','customer_count']),
+   days:findCol(headers,['روزهای معتبر فعالیت','روز فعالیت','تعداد روز','days']),
+   area:findCol(headers,['مساحت','مساحت مرکز','مترمربع','area'])
+  };
+  if(ix.period<0||ix.sales<0&&ix.weight<0&&ix.customers<0)return [];
+  const out=[];
+  rows.slice(headerIndex+1).forEach(row=>{
+   if(!row||!row.some(v=>v!==null&&String(v).trim()!==''))return;
+   const get=k=>ix[k]>=0?row[ix[k]]:undefined,rawPeriod=normalizeStatDigits(get('period')).replace(/[.-]/g,'/'),pm=rawPeriod.match(/(\d{4})\s*\/\s*(\d{1,2})/);
+   const rec={period:pm?pm[1]+'/'+pm[2].padStart(2,'0'):rawPeriod,centerId:get('centerId')===undefined?'':normalizeStatDigits(get('centerId')),centerName:get('centerName')===undefined?'':String(get('centerName')).trim(),_sheet:sheetName,_file:fileName};
+   ['sales','weight','customers','days','area'].forEach(k=>{const v=get(k);if(v!==undefined&&v!==null&&String(v).trim()!==''){const n=Number(normalizeStatDigits(v).replace(/[,،٬\s]/g,''));if(Number.isFinite(n))rec[k]=n;}});
+   if(rec.period&&['sales','weight','customers'].some(k=>rec[k]!==undefined))out.push(rec);
+  });
+  return out;
+ };
+ const loadScriptOnce=(key,url,ready)=>new Promise((resolve,reject)=>{
+  if(ready()){resolve();return;}
+  const old=document.querySelector('script[data-lib="'+key+'"]');
+  if(old){old.addEventListener('load',()=>ready()?resolve():reject(new Error('کتابخانه '+key+' آماده نشد.')),{once:true});old.addEventListener('error',()=>reject(new Error('بارگذاری کتابخانه '+key+' ناموفق بود.')),{once:true});return;}
+  const sc=document.createElement('script');sc.src=url;sc.dataset.lib=key;sc.onload=()=>ready()?resolve():reject(new Error('کتابخانه '+key+' آماده نشد.'));sc.onerror=()=>reject(new Error('دریافت ابزار '+key+' ناموفق بود؛ اتصال اینترنت را بررسی کن.'));document.head.appendChild(sc);
+ });
+ const zipLib=()=>loadScriptOnce('jszip','https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js',()=>!!window.JSZip);
+ const parseXmlRows=(xml,tag)=>{
+  const doc=new DOMParser().parseFromString(xml,'application/xml'),tables=[...doc.getElementsByTagNameNS('*',tag)],out=[];
+  tables.forEach(tbl=>{const trs=[...tbl.getElementsByTagNameNS('*','table-row')];trs.forEach(tr=>out.push([...tr.getElementsByTagNameNS('*','table-cell')].map(td=>[...td.getElementsByTagNameNS('*','p')].map(p=>p.textContent).join(' ').trim())));});
+  return out;
+ };
  const parseTabularFile=async file=>{
   const ext=(file.name.split('.').pop()||'').toLowerCase();
   if(ext==='json'){const p=JSON.parse(await file.text());if(p.schemaVersion===1&&Array.isArray(p.records))return p.records;if(Array.isArray(p))return p;throw new Error('ساختار JSON قابل شناسایی نیست.');}
   if(['csv','tsv','txt','xlsx','xls','xlsm','xlsb','ods'].includes(ext)){
    const XLSX=await loadSheetLibrary(),wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:false}),all=[];
-   wb.SheetNames.forEach(sheetName=>{
-    const rows=XLSX.utils.sheet_to_json(wb.Sheets[sheetName],{header:1,defval:null,raw:true});if(rows.length<2)return;
-    const headers=rows[0].map(v=>String(v??'').trim());
-    const ix={
-     centerId:findCol(headers,['شناسه مرکز','کد مرکز','کد شناسایی مرکز','centerid','center_id','code']),
-     centerName:findCol(headers,['نام مرکز','مرکز','نام بازار','نام فروشگاه','centername','center_name']),
-     period:findCol(headers,['دوره','ماه','دوره آماری','ماه آماری','period','date','ماه/سال']),
-     sales:findCol(headers,['فروش','فروش ریالی','مبلغ فروش','مجموع فروش','sales','sale']),
-     weight:findCol(headers,['وزن','وزن محصولات','وزن فروش','کیلوگرم','weight']),
-     customers:findCol(headers,['مشتری','مشتریان','تعداد مشتری','تعداد مشتریان','customers','customer_count']),
-     days:findCol(headers,['روزهای معتبر فعالیت','روز فعالیت','تعداد روز','days']),
-     area:findCol(headers,['مساحت','مساحت مرکز','مترمربع','area'])
-    };
-    if(ix.period<0||ix.sales<0&&ix.weight<0&&ix.customers<0)return;
-    rows.slice(1).forEach(row=>{
-     if(!row||!row.some(v=>v!==null&&String(v).trim()!==''))return;
-     const get=k=>ix[k]>=0?row[ix[k]]:undefined,rawPeriod=normalizeStatDigits(get('period')).replace(/[.-]/g,'/'),pm=rawPeriod.match(/(\d{4})\s*\/\s*(\d{1,2})/);
-     const rec={period:pm?pm[1]+'/'+pm[2].padStart(2,'0'):rawPeriod,centerId:get('centerId')===undefined?'':normalizeStatDigits(get('centerId')),centerName:get('centerName')===undefined?'':String(get('centerName')).trim(),_sheet:sheetName,_file:file.name};
-     ['sales','weight','customers','days','area'].forEach(k=>{const v=get(k);if(v!==undefined&&v!==null&&String(v).trim()!=='')rec[k]=Number(normalizeStatDigits(v).replace(/[,،٬]/g,''));});all.push(rec);
-    });
-   });
+   wb.SheetNames.forEach(n=>all.push(...parseRowsToRecords(XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:null,raw:true}),file.name,n)));
    if(!all.length)throw new Error('ستون‌های دوره و حداقل یکی از شاخص‌های فروش، وزن یا مشتری در شیت‌ها شناسایی نشد.');return all;
   }
-  throw new Error('این قالب سند قابل انتخاب است، اما استخراج خودکار جدول از آن در این نسخه فعال نیست.');
+  if(['docx','docm','odt','pptx','pptm'].includes(ext)){
+   await zipLib();const zip=await JSZip.loadAsync(await file.arrayBuffer()),out=[];
+   if(['docx','docm'].includes(ext)){
+    const entry=zip.file('word/document.xml');if(!entry)throw new Error('ساختار سند Word معتبر نیست.');
+    const xml=await entry.async('string'),doc=new DOMParser().parseFromString(xml,'application/xml'),tables=[...doc.getElementsByTagNameNS('*','tbl')];
+    tables.forEach((tbl,i)=>{const rows=[...tbl.getElementsByTagNameNS('*','tr')].map(tr=>[...tr.getElementsByTagNameNS('*','tc')].map(tc=>[...tc.getElementsByTagNameNS('*','t')].map(t=>t.textContent).join(' ').trim()));out.push(...parseRowsToRecords(rows,file.name,'جدول '+(i+1)));});
+   }else if(ext==='odt'){
+    const entry=zip.file('content.xml');if(!entry)throw new Error('ساختار سند ODT معتبر نیست.');
+    const xml=await entry.async('string');out.push(...parseRowsToRecords(parseXmlRows(xml,'table'),file.name,'جدول ODT'));
+   }else{
+    const names=Object.keys(zip.files).filter(n=>/^ppt\/slides\/slide\d+\.xml$/.test(n)).sort((a,b)=>Number(a.match(/slide(\d+)/)[1])-Number(b.match(/slide(\d+)/)[1]));
+    for(const n of names){const xml=await zip.file(n).async('string'),doc=new DOMParser().parseFromString(xml,'application/xml'),tables=[...doc.getElementsByTagNameNS('*','tbl')];tables.forEach((tbl,i)=>{const rows=[...tbl.getElementsByTagNameNS('*','tr')].map(tr=>[...tr.getElementsByTagNameNS('*','tc')].map(tc=>[...tc.getElementsByTagNameNS('*','t')].map(t=>t.textContent).join(' ').trim()));out.push(...parseRowsToRecords(rows,file.name,n+' جدول '+(i+1)));});}
+   }
+   if(!out.length)throw new Error('جدول آماری قابل تشخیص در سند پیدا نشد؛ ممکن است اطلاعات به‌صورت متن یا تصویر درج شده باشد.');return out;
+  }
+  if(ext==='pdf'){
+   await loadScriptOnce('pdfjs','https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',()=>!!window.pdfjsLib);
+   window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+   const pdf=await window.pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise,lines=[];
+   for(let p=1;p<=pdf.numPages;p++){const page=await pdf.getPage(p),content=await page.getTextContent(),groups={};content.items.forEach(it=>{if(!it.str||!it.str.trim())return;const y=Math.round(it.transform[5]/3)*3;(groups[y]||(groups[y]=[])).push({x:it.transform[4],t:it.str});});Object.keys(groups).sort((a,b)=>Number(b)-Number(a)).forEach(y=>lines.push(groups[y].sort((a,b)=>a.x-b.x).map(x=>x.t).join(' | ')));}
+   const textRows=lines.map(line=>line.split(/\s*\|\s*|\t+|\s{2,}/).filter(Boolean));
+   const records=parseRowsToRecords(textRows,file.name,'PDF');
+   if(!records.length)throw new Error('متن PDF خوانده شد اما جدول آماری قابل تشخیص نبود؛ اگر PDF اسکن است، نسخه Excel یا CSV را بارگذاری کن.');return records;
+  }
+  if(['png','jpg','jpeg','webp','bmp','tif','tiff'].includes(ext)){
+   await loadScriptOnce('tesseract','https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js',()=>!!window.Tesseract);
+   const result=await window.Tesseract.recognize(file,'fas+eng',{logger:m=>{if(m.status==='recognizing text')$('historicalImportPreview').textContent='در حال خواندن تصویر: '+Math.round((m.progress||0)*100)+'٪';}});
+   const lines=result.data.text.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),rows=lines.map(line=>line.split(/\t+|\s{2,}|\s*\|\s*/).filter(Boolean));
+   const records=parseRowsToRecords(rows,file.name,'OCR تصویر');
+   if(!records.length)throw new Error('متن تصویر با OCR خوانده شد اما جدول دارای ستون‌های قابل تشخیص پیدا نشد. کیفیت تصویر یا وضوح جدول را بررسی کن.');return records;
+  }
+  throw new Error('این پسوند در حال حاضر برای استخراج خودکار آمار پشتیبانی نمی‌شود. فایل اصلی را به Excel یا PDF متنی تبدیل کن.');
  };
  $('historicalPreview').onclick=async()=>{
   const files=[...$('historicalJsonFile').files],box=$('historicalImportPreview');pendingHistoricalRecords=[];$('historicalConfirm').disabled=true;
   if(!files.length){box.className='empty';box.textContent='ابتدا یک یا چند فایل را انتخاب کن.';return;}
   try{
-   const tabular=files.filter(f=>/\.(xlsx?|xlsm|xlsb|ods|csv|tsv|txt|json)$/i.test(f.name)),docs=files.filter(f=>!tabular.includes(f));let parsed=[];
-   for(const f of tabular)parsed.push(...await parseTabularFile(f));
+   const supported=files.filter(f=>/\.(xlsx?|xlsm|xlsb|ods|csv|tsv|txt|json|docx|docm|odt|pptx|pptm|pdf|png|jpe?g|webp|bmp|tiff?)$/i.test(f.name)),docs=files.filter(f=>!supported.includes(f));let parsed=[];
+   for(const f of supported)parsed.push(...await parseTabularFile(f));
    if(!officialCentersLoaded){const response=await fetch('centers.json?v=2');if(!response.ok)throw new Error('فهرست رسمی مراکز دریافت نشد.');const data=await response.json();officialCenters=data.records||[];officialCentersLoaded=true;}
    const known=getAllCenters(),byId=new Map(known.map(x=>[String(x.id||x.code||x.name),x])),byName=new Map(known.map(x=>[String(x.name||'').trim().toLowerCase(),x])),valid=[],rejected=[];
    parsed.forEach((r,i)=>{
@@ -186,7 +235,7 @@ async function showStatistics(){
    });
    const existing=getStatisticsRecords(),keys=new Set(existing.map(r=>String(r.centerId)+'::'+r.period)),collisions=valid.filter(r=>keys.has(String(r.centerId)+'::'+r.period)).length;
    pendingHistoricalRecords=valid;box.className='card';
-   box.innerHTML='<p><b>فایل‌های انتخاب‌شده:</b> '+statisticsFa(files.length)+'</p><p><b>رکوردهای استخراج‌شده از Excel/CSV/JSON:</b> '+statisticsFa(parsed.length)+'</p><p><b>قابل ورود:</b> '+statisticsFa(valid.length)+'</p><p><b>ردشده یا نیازمند اصلاح:</b> '+statisticsFa(rejected.length)+'</p><p><b>تداخل با داده‌های موجود:</b> '+statisticsFa(collisions)+'</p><p><b>اسناد غیرجدولی:</b> '+statisticsFa(docs.length)+'</p>'+(docs.length?'<p class="muted">اسناد انتخاب‌شده: '+docs.map(f=>escapeEvalText(f.name)+' ('+statisticsFa(Math.ceil(f.size/1024))+' کیلوبایت)').join('، ')+'</p>':'')+'<p class="muted">فایل‌های جدولی با نام مرکز یا شناسه ثابت مرکز تطبیق داده می‌شوند. هنگام جایگزینی، سابقه قبلی حفظ می‌شود. اسناد غیرجدولی قابل انتخاب‌اند اما استخراج خودکار جدول از محتوای آن‌ها در این نسخه فعال نیست.</p>';
+   box.innerHTML='<p><b>فایل‌های انتخاب‌شده:</b> '+statisticsFa(files.length)+'</p><p><b>رکوردهای استخراج‌شده از فایل‌های انتخابی:</b> '+statisticsFa(parsed.length)+'</p><p><b>قابل ورود:</b> '+statisticsFa(valid.length)+'</p><p><b>ردشده یا نیازمند اصلاح:</b> '+statisticsFa(rejected.length)+'</p><p><b>تداخل با داده‌های موجود:</b> '+statisticsFa(collisions)+'</p><p><b>فایل‌های پشتیبانی‌نشده برای استخراج خودکار:</b> '+statisticsFa(docs.length)+'</p>'+(docs.length?'<p class="muted">اسناد انتخاب‌شده: '+docs.map(f=>escapeEvalText(f.name)+' ('+statisticsFa(Math.ceil(f.size/1024))+' کیلوبایت)').join('، ')+'</p>':'')+'<p class="muted">اطلاعات جدول پس از تطبیق نام یا شناسه مرکز و دوره قابل ورود است. فایل‌های اسکن‌شده یا جدول‌های با چیدمان غیرمعمول ممکن است نیاز به اصلاح دستی داشته باشند. هنگام جایگزینی، سابقه قبلی حفظ می‌شود.</p>';
    $('historicalConfirm').disabled=!valid.length;
   }catch(e){box.className='empty';box.textContent='بررسی فایل ناموفق بود: '+e.message;}
  };
