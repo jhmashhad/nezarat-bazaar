@@ -138,7 +138,7 @@ async function showStatistics(){
   if(existing){existing.addEventListener('load',()=>resolve(window.XLSX),{once:true});existing.addEventListener('error',()=>reject(new Error('کتابخانه خواندن Excel بارگذاری نشد.')),{once:true});return;}
   const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';s.dataset.xlsxLoader='1';s.onload=()=>window.XLSX?resolve(window.XLSX):reject(new Error('کتابخانه Excel در دسترس نیست.'));s.onerror=()=>reject(new Error('دریافت ابزار خواندن Excel ناموفق بود؛ اتصال اینترنت را بررسی کنید.'));document.head.appendChild(s);
  });
- const findCol=(headers,aliases)=>headers.findIndex(h=>aliases.includes(normalizeStatDigits(h).toLowerCase().replace(/[\s_‌-]/g,'')));
+ const findCol=(headers,aliases)=>headers.findIndex(h=>{const v=normalizeStatDigits(h).toLowerCase().replace(/[\s_‌-]/g,'');return aliases.some(a=>{const q=normalizeStatDigits(a).toLowerCase().replace(/[\s_‌-]/g,'');return v===q||v.includes(q);});});
  const parseRowsToRecords=(rows,fileName,sheetName='')=>{
   if(!rows||rows.length<2)return [];
   let headerIndex=rows.findIndex(row=>row&&row.some(v=>/فروش|sales|دوره|ماه|period|مشتری|customer|وزن|weight/i.test(String(v??''))));
@@ -206,8 +206,9 @@ async function showStatistics(){
    const pdf=await window.pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise,lines=[];
    for(let p=1;p<=pdf.numPages;p++){const page=await pdf.getPage(p),content=await page.getTextContent(),groups={};content.items.forEach(it=>{if(!it.str||!it.str.trim())return;const y=Math.round(it.transform[5]/3)*3;(groups[y]||(groups[y]=[])).push({x:it.transform[4],t:it.str});});Object.keys(groups).sort((a,b)=>Number(b)-Number(a)).forEach(y=>lines.push(groups[y].sort((a,b)=>a.x-b.x).map(x=>x.t).join(' | ')));}
    const textRows=lines.map(line=>line.split(/\s*\|\s*|\t+|\s{2,}/).filter(Boolean));
-   const records=parseRowsToRecords(textRows,file.name,'PDF');
-   if(!records.length)throw new Error('متن PDF خوانده شد اما جدول آماری قابل تشخیص نبود؛ اگر PDF اسکن است، نسخه Excel یا CSV را بارگذاری کن.');return records;
+   let records=parseRowsToRecords(textRows,file.name,'PDF');
+   if(!records.length){await loadScriptOnce('tesseract','https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js',()=>!!window.Tesseract);const ocrRows=[];for(let p=1;p<=pdf.numPages;p++){const page=await pdf.getPage(p),viewport=page.getViewport({scale:1.6}),canvas=document.createElement('canvas');canvas.width=viewport.width;canvas.height=viewport.height;const ctx=canvas.getContext('2d');await page.render({canvasContext:ctx,viewport}).promise;const result=await window.Tesseract.recognize(canvas,'fas+eng');result.data.text.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).forEach(line=>ocrRows.push(line.split(/\t+|\s{2,}|\s*\|\s*/).filter(Boolean)));}records=parseRowsToRecords(ocrRows,file.name,'OCR PDF');}
+   if(!records.length)throw new Error('جدول آماری قابل تشخیص در PDF پیدا نشد. ممکن است چیدمان جدول نامتعارف یا کیفیت اسکن پایین باشد.');return records;
   }
   if(['png','jpg','jpeg','webp','bmp','tif','tiff'].includes(ext)){
    await loadScriptOnce('tesseract','https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js',()=>!!window.Tesseract);
