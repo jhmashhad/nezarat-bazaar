@@ -767,6 +767,6 @@ function deleteWorkRow(k,id){if(!confirm('این رکورد حذف شود؟'))re
 
 // بارگذاری داشبورد تعاملی در اولین ورود؛ صفحه اولیه نباید کارت‌های نمایشیِ بدون عملکرد نشان دهد.
 window.show=show;
-document.getElementById("content").addEventListener("click",function(event){const b=event.target.closest&&event.target.closest("button[onclick]");if(!b)return;const m=(b.getAttribute("onclick")||"").match(/show\\(['"]([^'"]+)['"]\\)/);if(!m)return;event.preventDefault();event.stopImmediatePropagation();window.show(m[1]).catch(error=>console.error("Dashboard navigation failed:",error));});
+document.getElementById("content").addEventListener("click",function(event){const b=event.target.closest&&event.target.closest("button[onclick]");if(!b)return;const m=(b.getAttribute("onclick")||"").match(/show\\(['"]([^'"]+)['"]\\)/);if(!m)return;event.preventDefault();event.stopImmediatePropagation();window.show(m[1]).catch(error=>console.error("Dashboard navigation failed:",error));},true);
 show("home").catch(error=>{console.error("Dashboard initialization failed:",error);const root=document.getElementById("content");if(root)root.innerHTML="<section class=\"card\"><h2>نمای کلی سامانه</h2><p>بارگذاری داشبورد با خطا روبه‌رو شد. از منوهای کناری برای ورود به بخش‌ها استفاده کنید.</p></section>";});
 </script></body></html>
